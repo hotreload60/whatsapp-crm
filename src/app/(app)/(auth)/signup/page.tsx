@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { TurnstileBox, useTurnstile } from "@/components/auth/turnstile";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,7 @@ function SignupPageInner() {
   // Invite sign-up done (no email confirmation): ask them to log in.
   const [created, setCreated] = useState(false);
   const supabase = createClient();
+  const check = useTurnstile("signup");
   const router = useRouter();
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -72,10 +74,11 @@ function SignupPageInner() {
       const res = await fetch(`/api/invitations/${encodeURIComponent(inviteToken)}/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, email, password }),
+        body: JSON.stringify({ fullName, email, password, turnstileToken: check.token }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
+        check.reset();
         setError(json.error || "Could not create your account. Please try again.");
         setLoading(false);
         return;
@@ -108,10 +111,12 @@ function SignupPageInner() {
           full_name: fullName,
         },
         emailRedirectTo,
+        captchaToken: check.token,
       },
     });
 
     if (error) {
+      check.reset();
       setError(error.message);
       setLoading(false);
       return;
@@ -271,9 +276,11 @@ function SignupPageInner() {
               />
             </div>
 
+            <TurnstileBox check={check} />
+
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || check.pending}
               className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? t("creating") : t("submit")}

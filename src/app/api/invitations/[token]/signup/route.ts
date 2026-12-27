@@ -1,5 +1,5 @@
 // ============================================================
-// POST /api/invitations/[token]/signup  { fullName, email, password }
+// POST /api/invitations/[token]/signup  { fullName, email, password, turnstileToken? }
 //
 // Create an account for someone joining through a VALID invite link —
 // already email-confirmed, so they can sign in at once (no "check your
@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 
 import { hashInviteToken } from "@/lib/auth/invitations";
+import { passesTurnstile } from "@/lib/auth/turnstile";
 import { checkRateLimit, getClientIp, rateLimitResponse, RATE_LIMITS } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
 import { createClient } from "@/lib/supabase/server";
@@ -24,13 +25,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!limit.success) return rateLimitResponse(limit);
 
   const { token } = await params;
-  const body = (await request.json().catch(() => ({}))) as { fullName?: unknown; email?: unknown; password?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { fullName?: unknown; email?: unknown; password?: unknown; turnstileToken?: unknown };
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
   const fullName = typeof body.fullName === "string" ? body.fullName.trim().slice(0, 120) : "";
   if (!token || !EMAIL_RE.test(email)) return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
   if (password.length < 6) return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
   if (!fullName) return NextResponse.json({ error: "Enter your name" }, { status: 400 });
+
+  if (!(await passesTurnstile(body.turnstileToken, "signup", getClientIp(request)))) {
+    return NextResponse.json({ error: "The security check did not pass. Reload the page and try again.", code: "captcha" }, { status: 403 });
+  }
 
   // Same check as /peek (anonymous RPC), then create with the service role.
   const { data: invite, error: peekErr } = await (await createClient()).rpc("peek_invitation", { p_token_hash: hashInviteToken(token) });
