@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { TurnstileBox, useTurnstile } from "@/components/auth/turnstile";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const supabase = createClient();
+  const check = useTurnstile("forgot-password");
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,9 +39,11 @@ export default function ForgotPasswordPage() {
     // its Site URL; see docs/auth-emails.md.
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/reset-password")}`,
+      captchaToken: check.token,
     });
 
     if (error) {
+      check.reset();
       setError(error.message);
       setLoading(false);
       return;
@@ -119,9 +123,11 @@ export default function ForgotPasswordPage() {
               />
             </div>
 
+            <TurnstileBox check={check} />
+
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || check.pending}
               className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? t("sending") : t("sendLink")}

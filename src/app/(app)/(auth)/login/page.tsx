@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { TurnstileBox, useTurnstile } from "@/components/auth/turnstile";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ function LoginPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
+  const check = useTurnstile("login");
 
   const isAdmin = email.trim().toLowerCase() === "admin@gmail.com";
 
@@ -67,9 +69,11 @@ function LoginPageInner() {
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
+      options: { captchaToken: check.token },
     });
 
     if (error) {
+      check.reset();
       setError(error.message);
       setLoading(false);
       return;
@@ -230,9 +234,11 @@ function LoginPageInner() {
             )}
 
             {/* Sign In CTA Button */}
+            <TurnstileBox check={check} />
+
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || check.pending}
               className="mt-2 h-12 w-full rounded-xl bg-[#1c3b27] text-sm font-semibold text-white shadow-[0_8px_18px_rgba(28,59,39,.18)] transition-all hover:-translate-y-0.5 hover:bg-[#285438] active:translate-y-0 disabled:opacity-50"
             >
               {loading ? (

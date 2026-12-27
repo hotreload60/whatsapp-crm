@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, KeyRound } from 'lucide-react';
 
+import { TurnstileBox, useTurnstile } from '@/components/auth/turnstile';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ export function PasswordForm() {
   const t = useTranslations('Settings.profile');
   const { profile } = useAuth();
   const supabase = createClient();
+  const check = useTurnstile('change-password');
 
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -56,7 +58,14 @@ export function PasswordForm() {
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: profile.email,
         password: current,
+        options: { captchaToken: check.token },
       });
+      // Used once; the next attempt needs a new one.
+      check.reset();
+      if (signInError?.code === 'captcha_failed') {
+        toast.error('The security check did not pass. Try again.');
+        return;
+      }
       if (signInError) {
         toast.error(t('currentPasswordIncorrect'));
         return;
@@ -150,10 +159,12 @@ export function PasswordForm() {
             </p>
           )}
 
+          <TurnstileBox check={check} />
+
           <div className="flex justify-end">
             <Button
               type="submit"
-              disabled={saving || !current || !next || !confirm}
+              disabled={saving || check.pending || !current || !next || !confirm}
             >
               {saving ? (
                 <>
