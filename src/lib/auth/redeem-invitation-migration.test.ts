@@ -19,6 +19,11 @@ const tablesWithoutDomainData = new Set([
   "delivery_settings",
   "language_settings",
   "health_summaries",
+  // AI usage counts and provider status (120, 121): no customer data.
+  "ai_playground_usage",
+  "ai_provider_status",
+  // Personal AI chats (123): they belong to the account they were asked in.
+  "ai_chats",
   // Caller management (086): settings, or rows that only exist alongside
   // contacts (already guarded via the contacts check).
   "callers",

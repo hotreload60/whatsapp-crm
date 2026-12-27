@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { clearRequestCache, setCacheOwner, watchChanges } from "@/lib/cache/request-cache";
 import type { User } from "@supabase/supabase-js";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import {
@@ -353,6 +354,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Cached reads are dropped after any change made here (request-cache.ts).
+  useEffect(() => watchChanges(), []);
+
   useEffect(() => {
     const supabase = createClient();
     let mounted = true;
@@ -376,6 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (!mounted) return;
         const currentUser = session?.user ?? null;
+        setCacheOwner(currentUser?.id ?? null);
         setUser(currentUser);
         // An error (e.g. the network dropped mid-refresh) is not an answer:
         // leave it to onAuthStateChange instead of treating it as signed out.
@@ -408,6 +413,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       const currentUser = session?.user ?? null;
+      setCacheOwner(currentUser?.id ?? null);
       setUser(currentUser);
       setSessionChecked(true);
 
@@ -435,7 +441,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const supabase = createClient();
-    await supabase.auth.signOut();
+    // This device only. Without a scope Supabase signs the person out on ALL
+    // their devices; Settings → Sessions has a button for that.
+    await supabase.auth.signOut({ scope: "local" });
+    clearRequestCache();
+    setCacheOwner(null);
     setUser(null);
     setProfile(null);
     setAccount(null);
@@ -445,6 +455,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (!user?.id) return;
+    clearRequestCache();
     await fetchProfile(user.id);
   }, [user?.id, fetchProfile]);
 

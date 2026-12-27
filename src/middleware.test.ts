@@ -4,15 +4,17 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 
 // --- Scenario knobs the mock reads -----------------------------------------
-// `mockUser`         — what getUser() resolves to (a refreshed session ⇒ user,
+// `mockUser`         — what getClaims() resolves to (a refreshed session ⇒ user,
 //                      or null for the logged-out path).
-// `refreshedCookies` — cookies Supabase writes via setAll() during getUser(),
+// `refreshedCookies` — cookies Supabase writes via setAll() during getClaims(),
 //                      i.e. the freshly *rotated* auth token. The whole point
 //                      of the test is that these must survive onto whatever
 //                      response the middleware returns — including redirects.
 let mockUser: { id: string } | null = null;
-// `authError` — the error getUser() returns alongside a null user.
+// `authError` — the error getClaims() returns alongside a null user.
 let authError: { name?: string; status?: number; message: string } | null = null;
+// `revoked` — signed out on another device: the token still verifies, the login is gone.
+let revoked = false;
 let signOuts = 0;
 let refreshedCookies: Array<{
   name: string;
@@ -44,12 +46,13 @@ vi.mock("@supabase/ssr", () => ({
     },
     auth: {
       // Mirrors real auth-js: an expired access token is transparently
-      // refreshed inside getUser(), which rotates the refresh token and
+      // refreshed inside getClaims(), which rotates the refresh token and
       // pushes the new cookies through setAll() before resolving.
-      getUser: async () => {
+      getClaims: async () => {
         if (refreshedCookies.length) opts.cookies.setAll(refreshedCookies);
-        return { data: { user: mockUser }, error: mockUser ? null : authError };
+        return { data: mockUser ? { claims: { sub: mockUser.id } } : null, error: mockUser ? null : authError };
       },
+      getUser: async () => ({ data: { user: revoked ? null : mockUser }, error: revoked ? { name: "AuthApiError", status: 403, message: "session_not_found" } : null }),
       signOut: async () => {
         signOuts++;
         opts.cookies.setAll([{ name: "sb-test-auth-token", value: "", options: { path: "/", maxAge: 0 } }]);
@@ -61,10 +64,13 @@ vi.mock("@supabase/ssr", () => ({
 
 // Imported after the mock is registered.
 const { middleware } = await import("./middleware");
+const { forgetAll } = await import("./lib/auth/short-memory");
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
+  forgetAll();
+  revoked = false;
   mockUser = null;
   authError = null;
   signOuts = 0;
@@ -102,7 +108,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
 
   it("carries the rotated token when redirecting an unauth user to /login", async () => {
     mockUser = null;
-    // Even on the logged-out path getUser() may emit cookie writes (e.g.
+    // Even on the logged-out path getClaims() may emit cookie writes (e.g.
     // clearing a dead session); those must not be dropped on the redirect.
     refreshedCookies = [{ ...ROTATED, value: "cleared" }];
 
@@ -113,6 +119,13 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/login");
     expect(res.cookies.get(ROTATED.name)?.value).toBe("cleared");
+  });
+
+  it("sends a login that was ended on another device to /login", async () => {
+    mockUser = { id: "user-1" };
+    revoked = true;
+    const res = await middleware(new NextRequest("https://app.test/dashboard"));
+    expect(res.headers.get("location")).toContain("/login");
   });
 
   it("redirects a signed-in user with an invite token to /join/<token>", async () => {
