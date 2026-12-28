@@ -1,12 +1,12 @@
 // Shared by the server and the Daily report page (no server imports here).
 
 export type ReceiptTag = 'advance_paid' | 'full_paid' | 'partial_paid';
-/** Why a screenshot is not counted. */
-export type Excluded = 'repeat' | 'failed';
+/** Why a screenshot is not counted. hidden (125): not a payment to report at all, e.g. a test. */
+export type Excluded = 'repeat' | 'failed' | 'hidden';
 
 export const RECEIPT_TAGS: readonly ReceiptTag[] = ['advance_paid', 'full_paid', 'partial_paid'];
 export const TAG_LABEL: Record<ReceiptTag, string> = { advance_paid: 'Advance paid', full_paid: 'Full paid', partial_paid: 'Partial paid' };
-export const EXCLUDED_LABEL: Record<Excluded, string> = { repeat: 'Same receipt again', failed: 'Not a completed payment' };
+export const EXCLUDED_LABEL: Record<Excluded, string> = { repeat: 'Same receipt again', failed: 'Not a completed payment', hidden: 'Hidden from the report' };
 
 export interface Receipt {
   id: string;

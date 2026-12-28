@@ -176,7 +176,7 @@ export async function syncReceipts(
 
 async function store(db: SupabaseClient, accountId: string, missing: ImageRow[]): Promise<void> {
   const contactIds = [...new Set(missing.map((m) => m.conversations.contact_id).filter((id) => id !== null))];
-  const [history, counted, plans, payments] = await Promise.all([
+  const [sent, counted, hidden, plans, payments] = await Promise.all([
     fetchByIds<{ id: string; conversation_id: string; created_at: string; transcript: string }>(
       [...new Set(missing.map((m) => m.conversation_id))],
       (ids) =>
@@ -193,6 +193,9 @@ async function store(db: SupabaseClient, accountId: string, missing: ImageRow[])
     fetchByIds<{ conversation_id: string; amount: number | null; received_at: string }>([...new Set(missing.map((m) => m.conversation_id))], (ids) =>
       db.from('payment_screenshots').select('conversation_id, amount, received_at').in('conversation_id', ids).is('excluded', null).is('edited_at', null),
     ),
+    fetchByIds<{ message_id: string }>([...new Set(missing.map((m) => m.conversation_id))], (ids) =>
+      db.from('payment_screenshots').select('message_id').in('conversation_id', ids).eq('excluded', 'hidden'),
+    ),
     fetchByIds<{ contact_id: string; total_price: number }>(contactIds, (ids) =>
       db.from('payment_plans').select('contact_id, total_price').eq('account_id', accountId).in('contact_id', ids),
     ),
@@ -200,6 +203,9 @@ async function store(db: SupabaseClient, accountId: string, missing: ImageRow[])
       db.from('payment_installments').select('contact_id, amount, paid_on').eq('account_id', accountId).in('contact_id', ids),
     ),
   ]);
+  // A hidden one (a test) is not something they paid before.
+  const hiddenIds = new Set(hidden.map((h) => h.message_id));
+  const history = sent.filter((h) => !hiddenIds.has(h.id));
   const priceOf = new Map(plans.map((p) => [p.contact_id, Number(p.total_price)]));
 
   // Two in the same second: the lower id is the first one.
@@ -241,8 +247,11 @@ async function store(db: SupabaseClient, accountId: string, missing: ImageRow[])
   if (error) throw error;
 }
 
-/** The day's receipts the given client may see, oldest first. */
-export async function readReceipts(db: SupabaseClient, accountId: string, day: string): Promise<Receipt[]> {
+/** The day's receipts the given client may see, oldest first, without the hidden ones. */
+export const readReceipts = async (db: SupabaseClient, accountId: string, day: string): Promise<Receipt[]> =>
+  (await readAllReceipts(db, accountId, day)).filter((r) => r.excluded !== 'hidden');
+
+export async function readAllReceipts(db: SupabaseClient, accountId: string, day: string): Promise<Receipt[]> {
   const { from, to } = dayRange(day);
   const rows = await fetchAll<Receipt>((lo, hi) =>
     db
