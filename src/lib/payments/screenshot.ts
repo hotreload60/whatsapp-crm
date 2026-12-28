@@ -16,6 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { loadAiConfig } from '@/lib/ai/config';
 import { describeImageMessage } from '@/lib/ai/vision';
+import { isNotSetUp, isReceipt, syncReceipts } from '@/lib/payments/report';
 import { ensureTag, stopRunsExitingOnTag } from '@/lib/payments/tracking';
 
 export const PAYMENT_SCREENSHOT_TAG = 'payment_screenshot';
@@ -69,6 +70,11 @@ export async function handlePaymentScreenshot(
     const config = await loadAiConfig(db, args.accountId);
     if (!config) return false;
     const description = await describeImageMessage(db, config, args.messageId);
+    // For the Daily report (124). Missed here, it is added when the day is opened.
+    if (isReceipt(description))
+      await syncReceipts(db, args.accountId, { messageId: args.messageId }).catch((e) => {
+        if (!isNotSetUp(e)) console.warn('[payments] receipt not stored:', (e as Error).message);
+      });
     if (!isSuccessfulPaymentReceipt(description)) return false;
 
     const tagId = await ensureTag(db, args.accountId, args.ownerUserId, PAYMENT_SCREENSHOT_TAG);

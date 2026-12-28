@@ -4,11 +4,16 @@
 //   { caller_id? }                            admins: who owns the lead
 //   { total_price, plan: 'full'|'advance' }   price
 //   { amount?, method?, paid_on?, note? }     first payment, if any
+//   { customer: true }                        from Conversions: they paid
 //
 // A lead without a caller is invisible to every caller, so a caller's own
 // additions become their leads and admins choose one. A lead that already
 // has a caller keeps them; a lead already priced in Payments is returned
 // untouched ({ existing: true }).
+//
+// customer: the payment is required and makes them a customer (trigger,
+// migration 104) of the lead's caller. An admin's choice of caller then
+// also moves a lead that has another one. A price already set is kept.
 // ============================================================
 
 import { NextResponse } from 'next/server';
@@ -35,11 +40,13 @@ export async function POST(request: Request) {
 
     // Check everything before writing anything.
     const total = Number(body.total_price);
-    if (!Number.isFinite(total) || total <= 0) return bad('Enter the full price');
+    if (!(total >= 0.01 && total < 1e10 - 1)) return bad('Enter the full price');
     const plan = body.plan === 'advance' ? 'advance' : 'full';
     const hasPayment = body.amount !== undefined && body.amount !== null && body.amount !== '';
     const payment = hasPayment ? parsePayment(body) : null;
     if (payment && 'error' in payment) return bad(payment.error as string);
+    const customer = body.customer === true;
+    if (customer && !payment) return bad('Enter what they paid');
 
     const db = supabaseAdmin();
     const scoped = await isScopedCaller(supabase);
@@ -83,15 +90,21 @@ export async function POST(request: Request) {
       }
     }
 
+    if (customer) {
+      const { data: already, error } = await db.from('conversions').select('id').eq('contact_id', contact.id).maybeSingle();
+      if (error) throw error;
+      if (already) return bad('They are already a customer. To add another payment, open them in Payments.', 409);
+    }
+
     // Unowned: give it an owner (audited; the new caller is notified).
-    if (caller && !contact.assigned_caller_id) {
-      await reassignContact(db, { accountId, contactId: contact.id, toCallerId: caller, actorId: userId, reason: 'ADDED_IN_PAYMENTS', notify: caller !== userId });
+    if (caller && (!contact.assigned_caller_id || (customer && !scoped && contact.assigned_caller_id !== caller))) {
+      await reassignContact(db, { accountId, contactId: contact.id, toCallerId: caller, actorId: userId, reason: customer ? 'ADDED_IN_CONVERSIONS' : 'ADDED_IN_PAYMENTS', notify: caller !== userId });
     }
 
     const { data: priced } = await db.from('payment_plans').select('contact_id').eq('account_id', accountId).eq('contact_id', contact.id).maybeSingle();
-    if (priced) return NextResponse.json({ contact_id: contact.id, existing: true });
+    if (priced && !customer) return NextResponse.json({ contact_id: contact.id, existing: true });
 
-    const { error: planError } = await db.from('payment_plans').insert({
+    const { error: planError } = priced ? { error: null } : await db.from('payment_plans').insert({
       contact_id: contact.id,
       account_id: accountId,
       total_price: Math.round(total * 100) / 100,
@@ -99,8 +112,8 @@ export async function POST(request: Request) {
       updated_by: userId,
     });
     // Someone priced them at the same moment: leave theirs.
-    if (planError && isUniqueViolation(planError)) return NextResponse.json({ contact_id: contact.id, existing: true });
-    if (planError) throw planError;
+    if (planError && isUniqueViolation(planError) && !customer) return NextResponse.json({ contact_id: contact.id, existing: true });
+    if (planError && !isUniqueViolation(planError)) throw planError;
     if (payment) {
       const { error } = await db.from('payment_installments').insert({
         ...payment.value,

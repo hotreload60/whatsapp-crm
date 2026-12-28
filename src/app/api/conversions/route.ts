@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account';
 import { hasMinRole } from '@/lib/auth/roles';
 import { fetchAll } from '@/lib/supabase/fetch-all';
+import { istDay } from '@/lib/payments/report';
 import { applyContactSearch, contactEmbed, resolveContactSearch, searchNote } from '@/lib/search/contacts';
 
 interface Row {
@@ -31,9 +32,8 @@ export async function GET(request: Request) {
     const range = p.get('range') ?? 'all';
     const search = await resolveContactSearch(supabase, accountId, p.get('q') ?? '');
 
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
+    // The month starts at midnight in India, whatever the server's clock.
+    const monthStart = new Date(`${istDay(new Date()).slice(0, 7)}-01T00:00:00+05:30`);
     const from = range === 'month' ? monthStart.toISOString() : range === '30d' ? new Date(Date.now() - 30 * 864e5).toISOString() : null;
 
     // Every row (one API request returns at most 1000 — fetchAll pages).
@@ -51,13 +51,11 @@ export async function GET(request: Request) {
     const [listRes, all, { count: leads }, { data: people }, { data: tracking }] = await Promise.all([
       fetchAll(page).then((data) => ({ data, error: null }), (error: { message: string }) => ({ data: null, error })),
       // Headline numbers ignore the range / search filters.
-      fetchAll((lo, hi) => supabase.from('conversions').select('caller_id, amount, converted_at').eq('account_id', accountId).order('id').range(lo, hi)).catch(
-        () => [] as { caller_id: string | null; amount: number | null; converted_at: string }[]
-      ),
+      fetchAll((lo, hi) => supabase.from('conversions').select('caller_id, amount, converted_at').eq('account_id', accountId).order('id').range(lo, hi)).catch(() => null),
       isAdmin
         ? supabase.from('contacts').select('id', { count: 'exact', head: true }).eq('account_id', accountId)
         : supabase.from('contacts').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('assigned_caller_id', userId),
-      supabase.from('profiles').select('user_id, full_name').eq('account_id', accountId),
+      supabase.from('profiles').select('user_id, full_name, avatar_url').eq('account_id', accountId),
       supabase.from('payment_tracking').select('currency').eq('account_id', accountId).maybeSingle(),
     ]);
     const { data, error } = listRes;
@@ -65,6 +63,8 @@ export async function GET(request: Request) {
       if (/conversions/.test(error.message)) return NextResponse.json({ error: 'not_ready' }, { status: 404 });
       throw error;
     }
+    // Never show zeros for numbers that could not be read.
+    if (!all) throw new Error('Could not load the conversion totals');
 
     const nameOf = new Map((people ?? []).map((x) => [x.user_id as string, (x.full_name as string) || 'Team member']));
     const rows = ((data ?? []) as unknown as Row[]).map((r) => {
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
       };
     });
 
-    const everything = (all ?? []) as { caller_id: string | null; amount: number | null; converted_at: string }[];
+    const everything = all as { caller_id: string | null; amount: number | null; converted_at: string }[];
     const total = everything.length;
     const stats = {
       customers: total,
@@ -93,8 +93,9 @@ export async function GET(request: Request) {
       rate: leads ? Math.round((total / leads) * 1000) / 10 : 0,
     };
 
-    // Per-caller leaderboard (admins): conversions, revenue and their lead count.
-    let byCaller: { caller_id: string | null; name: string; customers: number; revenue: number; leads: number; rate: number }[] = [];
+    // Per-caller leaderboard (admins) for the picked period: conversions, revenue and their lead count.
+    const avatarOf = new Map((people ?? []).map((x) => [x.user_id as string, (x.avatar_url as string | null) || null]));
+    let byCaller: { caller_id: string | null; name: string; avatar: string | null; customers: number; revenue: number; leads: number; rate: number }[] = [];
     if (isAdmin) {
       const owned = await fetchAll((lo, hi) =>
         supabase.from('contacts').select('assigned_caller_id').eq('account_id', accountId).not('assigned_caller_id', 'is', null).order('id').range(lo, hi)
@@ -103,6 +104,7 @@ export async function GET(request: Request) {
       for (const o of owned ?? []) leadCount.set(o.assigned_caller_id as string, (leadCount.get(o.assigned_caller_id as string) ?? 0) + 1);
       const agg = new Map<string, { customers: number; revenue: number }>();
       for (const r of everything) {
+        if (from && Date.parse(r.converted_at) < Date.parse(from)) continue;
         const k = r.caller_id ?? '';
         const v = agg.get(k) ?? { customers: 0, revenue: 0 };
         v.customers++;
@@ -113,13 +115,14 @@ export async function GET(request: Request) {
       byCaller = [...agg.entries()]
         .map(([k, v]) => {
           const l = k ? leadCount.get(k) ?? 0 : 0;
-          return { caller_id: k || null, name: k ? nameOf.get(k) ?? 'Team member' : 'No caller', ...v, leads: l, rate: l ? Math.round((v.customers / l) * 1000) / 10 : 0 };
+          return { caller_id: k || null, name: k ? nameOf.get(k) ?? 'Team member' : 'No caller', avatar: avatarOf.get(k) ?? null, ...v, leads: l, rate: l ? Math.round((v.customers / l) * 1000) / 10 : 0 };
         })
         .sort((a, b) => b.customers - a.customers || b.revenue - a.revenue);
     }
 
     return NextResponse.json({
       isAdmin,
+      range: range === 'month' || range === '30d' ? range : 'all',
       currency: (tracking?.currency as string) || 'INR',
       stats,
       byCaller,

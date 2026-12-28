@@ -9,6 +9,10 @@ import {
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
 import { isHousekeepingTime, tidyChats } from '@/lib/ai/chats/archive'
+import { reportDayAt, runNightlyReports } from '@/lib/payments/report-job'
+
+// The nightly jobs below run after the response.
+export const maxDuration = 300
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -45,6 +49,8 @@ export async function GET(request: Request) {
   const admin = supabaseAdmin()
   // Once a night: move old AI chats out of the database (123).
   if (isHousekeepingTime(new Date())) after(() => tidyChats(admin))
+  // 11 PM: save the day's payment report as a PDF (124).
+  if (reportDayAt(new Date())) after(() => runNightlyReports(admin))
 
   const { data: due, error } = await admin
     .from('automation_pending_executions')

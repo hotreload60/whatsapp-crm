@@ -176,7 +176,9 @@ export const GUIDES: Record<string, Guide> = {
       {
         title: 'Owners and admins',
         items: [
-          { label: 'By caller', text: 'Who converted the most leads, how much money it brought, and each caller\x27s conversion rate.' },
+          { label: 'Add customer', text: 'Someone paid outside the CRM? Pick the lead or type a new number, choose the caller, and enter the price and what they paid. It shows in Payments too.' },
+          { label: 'Top callers', text: 'The three callers with the most customers in the period you picked. With the same number, more money received wins.' },
+          { label: 'By caller', text: 'Who converted the most leads, how much money it brought, and each caller\x27s conversion rate, for the period you picked.' },
           { label: 'Edit', text: 'Change the amount, the caller, the date or the note. Your changes are kept when new payments come in.' },
           { label: 'Delete', tone: 'rose', text: 'Turns the customer back into a lead and removes the "customer" tag. Payments are not touched.' },
         ],
@@ -348,6 +350,35 @@ export const GUIDES: Record<string, Guide> = {
       },
     ],
     tips: ['All times are India time (IST).', 'Cancel a session as early as possible so people get the change message in time.'],
+  },
+
+  dailyReport: {
+    title: 'Daily report',
+    tagline: 'Every payment screenshot people sent on WhatsApp on one day, with totals and a PDF.',
+    steps: [
+      'Pick a day at the top. It opens on today.',
+      'Look at the yellow box first: it lists what a person should check.',
+      'Wrong tag or amount? Change the tag in the list on the card, or press the pencil for the amount.',
+      'Press Download PDF. It always uses the tags as they are now.',
+    ],
+    sections: [
+      {
+        title: 'Tags',
+        items: [
+          { label: 'Advance paid', tone: 'amber', text: 'Their first payment, smaller than any plan.' },
+          { label: 'Full paid', tone: 'emerald', text: 'With this payment the full price is reached.' },
+          { label: 'Partial paid', tone: 'sky', text: 'Another part of the price; some is still left.' },
+          { label: 'Same receipt again', tone: 'muted', text: 'The same amount was already sent within two days. Not counted in the totals.' },
+          { label: 'Not a completed payment', tone: 'muted', text: 'The screenshot says failed or pending. Not counted in the totals.' },
+          { label: 'Unmatched', tone: 'rose', text: 'The number is not a registered lead. Find out who paid.' },
+        ],
+      },
+    ],
+    tips: [
+      'Amounts are read from the image by AI. Check with the bank before you record a payment.',
+      'This page does not mark anyone as paid. Do that in Payments.',
+      'A PDF is saved every night at 11 PM. Screenshots that come later are added to it after midnight.',
+    ],
   },
 
   payments: {

@@ -44,6 +44,7 @@ export function AddPaymentLead({
   pickCaller,
   usualPrice,
   currency,
+  customer = false,
   onAdded,
 }: {
   open: boolean;
@@ -52,6 +53,8 @@ export function AddPaymentLead({
   pickCaller: boolean;
   usualPrice: number | null;
   currency: string;
+  /** Conversions: they already paid, so the payment is required and admins always choose the caller. */
+  customer?: boolean;
   onAdded: (contactId: string) => void;
 }) {
   const { accountId } = useAuth();
@@ -117,8 +120,8 @@ export function AddPaymentLead({
     };
   }, [query, open, isNew, picked, accountId]);
 
-  const needsCaller = pickCaller && (isNew || (!!picked && !picked.assigned_caller_id));
-  const ready = (isNew ? phone.replace(/\D/g, '').length >= 8 : !!picked) && Number(price) > 0 && (!needsCaller || !!caller);
+  const needsCaller = pickCaller && (isNew || (!!picked && (customer || !picked.assigned_caller_id)));
+  const ready = (isNew ? phone.replace(/\D/g, '').length >= 8 : !!picked) && Number(price) > 0 && (!needsCaller || !!caller) && (!customer || Number(amount) > 0) && (!(Number(amount) > 0) || !!paidOn);
 
   async function save() {
     setSaving(true);
@@ -131,12 +134,14 @@ export function AddPaymentLead({
           caller_id: needsCaller ? caller : undefined,
           total_price: Number(price),
           plan,
+          ...(customer ? { customer: true } : {}),
           ...(Number(amount) > 0 ? { amount: Number(amount), method, paid_on: paidOn, note } : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || 'Could not add the contact');
       if (json.existing) toast.info('This lead is already in Payments. Nothing was changed: add the payment here.');
+      else if (customer) toast.success('Added as a customer');
       else toast.success(Number(amount) > 0 ? 'Added, and the payment is recorded' : 'Added to Payments');
       onOpenChange(false);
       onAdded(json.contact_id);
@@ -151,8 +156,10 @@ export function AddPaymentLead({
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add a contact to Payments</DialogTitle>
-          <DialogDescription>Pick a lead or type a new number, then set the price.</DialogDescription>
+          <DialogTitle>{customer ? 'Add a customer' : 'Add a contact to Payments'}</DialogTitle>
+          <DialogDescription>
+            {customer ? 'Someone who has paid. The payment is recorded in Payments too.' : 'Pick a lead or type a new number, then set the price.'}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -206,7 +213,10 @@ export function AddPaymentLead({
                 <ul className="max-h-48 overflow-y-auto rounded-xl border border-border">
                   {found.map((c) => (
                     <li key={c.id}>
-                      <button type="button" onClick={() => setPicked(c)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
+                      <button type="button" onClick={() => {
+                          setPicked(c);
+                          if (customer) setCaller(c.assigned_caller_id ?? '');
+                        }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
                         <span className="truncate text-foreground">{c.name || 'No name'}</span>
                         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{c.phone}</span>
                       </button>
@@ -222,7 +232,13 @@ export function AddPaymentLead({
             <div className="space-y-1.5">
               <Label htmlFor="apl-caller">Caller</Label>
               <CallerSelect id="apl-caller" value={caller} onChange={setCaller} placeholder="Choose the caller" />
-              <p className="text-xs text-muted-foreground">Only this caller and admins will see the lead.</p>
+              <p className="text-xs text-muted-foreground">
+                {customer && picked?.assigned_caller_id && caller && caller !== picked.assigned_caller_id
+                  ? 'The lead moves to this caller, who also gets the conversion.'
+                  : customer
+                    ? 'This caller gets the conversion.'
+                    : 'Only this caller and admins will see the lead.'}
+              </p>
             </div>
           )}
 
@@ -240,7 +256,7 @@ export function AddPaymentLead({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="apl-amount">Received so far</Label>
-              <Input id="apl-amount" type="number" min="0" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Empty = nothing yet" />
+              <Input id="apl-amount" type="number" min="0" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={customer ? 'What they paid' : 'Empty = nothing yet'} />
             </div>
             {Number(amount) > 0 && (
               <>

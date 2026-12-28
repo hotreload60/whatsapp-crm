@@ -126,6 +126,43 @@ describe('adding a contact to Payments', () => {
   });
 });
 
+describe('adding a customer from Conversions', () => {
+  const paid = { ...price, amount: 1000, method: 'upi', customer: true };
+
+  it('the payment is required', async () => {
+    expect((await post({ contact_id: MINE, ...price, customer: true })).status).toBe(400);
+    expect(tables.payment_plans ?? []).toHaveLength(0);
+  });
+
+  it("an admin's choice of caller also moves a lead that has another one", async () => {
+    who = { role: 'admin', scoped: false, level: 2 };
+    tables.callers = [{ user_id: ME, status: 'active' }];
+    expect((await post({ contact_id: THEIRS, ...paid, caller_id: ME })).status).toBe(200);
+    expect(owner(THEIRS)).toBe(ME);
+    expect(tables.caller_assignment_history[0]).toMatchObject({ reason: 'ADDED_IN_CONVERSIONS' });
+    expect(tables.payment_installments).toHaveLength(1);
+  });
+
+  it('a price already set is kept, the payment is added', async () => {
+    tables.payment_plans = [{ contact_id: MINE, total_price: 5000 }];
+    expect((await post({ contact_id: MINE, ...paid })).status).toBe(200);
+    expect(tables.payment_plans).toEqual([{ contact_id: MINE, total_price: 5000 }]);
+    expect(tables.payment_installments).toHaveLength(1);
+  });
+
+  it('someone who is already a customer is not added twice', async () => {
+    tables.conversions = [{ id: 'x', contact_id: MINE }];
+    expect((await post({ contact_id: MINE, ...paid })).status).toBe(409);
+    expect(tables.payment_installments ?? []).toHaveLength(0);
+  });
+
+  it("a caller cannot take another caller's lead", async () => {
+    expect((await post({ contact_id: THEIRS, ...paid, caller_id: ME })).status).toBe(404);
+    expect((await post({ phone: '+919800000002', ...paid })).status).toBe(409);
+    expect(owner(THEIRS)).toBe(OTHER);
+  });
+});
+
 describe('full control, own leads only', () => {
   it('a caller removes the card of their own lead, not of others', async () => {
     expect((await card(MINE))?.status).toBe(200);

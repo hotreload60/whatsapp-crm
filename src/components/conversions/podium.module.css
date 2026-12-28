@@ -1,0 +1,229 @@
+/* The winners' podium: real CSS 3D boxes, no library. */
+.stage {
+  position: relative;
+  overflow: hidden;
+  background: #2f86e8;
+  perspective: 1100px;
+  perspective-origin: 50% 12%;
+}
+.stage:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 0;
+}
+.sun {
+  position: absolute;
+  top: -70px;
+  right: 9%;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: #ffd75e;
+  box-shadow: 0 0 0 26px rgb(255 215 94 / 0.28), 0 0 0 58px rgb(255 215 94 / 0.14);
+}
+.cloud {
+  position: absolute;
+  width: 210px;
+  height: 58px;
+  border-radius: 60px;
+  background: #fff;
+  opacity: 0.88;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+.cloud::before,
+.cloud::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+}
+.cloud::before {
+  width: 84px;
+  height: 84px;
+  left: 34px;
+  top: -40px;
+}
+.cloud::after {
+  width: 62px;
+  height: 62px;
+  right: 36px;
+  top: -26px;
+}
+.ground {
+  position: absolute;
+  inset: auto -10% 0;
+  height: 74px;
+  background: #f3cf8b;
+  border-top: 16px solid #1f6fcb;
+}
+
+.world {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: min(100% - 48px, 700px);
+  margin: 0 auto;
+  transform-style: preserve-3d;
+  transform: rotateX(-7deg) rotateY(var(--turn, -9deg));
+  transition: transform 0.35s ease-out;
+}
+.place {
+  position: relative;
+  width: 33.333%;
+  transform-style: preserve-3d;
+}
+.block {
+  --d: 92px;
+  position: relative;
+  height: var(--h);
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  animation: rise 0.85s cubic-bezier(0.2, 0.9, 0.25, 1.12) var(--wait) both;
+}
+.front,
+.top,
+.left,
+.right {
+  position: absolute;
+  backface-visibility: hidden;
+}
+.front {
+  inset: 0;
+  background: var(--face);
+  transform: translateZ(calc(var(--d) / 2));
+}
+.top {
+  left: 0;
+  right: 0;
+  top: calc(var(--d) / -2);
+  height: var(--d);
+  background: var(--lid);
+  transform: rotateX(90deg);
+}
+.left,
+.right {
+  top: 0;
+  bottom: 0;
+  width: var(--d);
+  background: var(--side);
+}
+.left {
+  left: calc(var(--d) / -2);
+  transform: rotateY(-90deg);
+}
+.right {
+  right: calc(var(--d) / -2);
+  transform: rotateY(90deg);
+}
+.label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 8px 0;
+  text-align: center;
+  color: #fff;
+  transform: translateZ(calc(var(--d) / 2 + 1px));
+  animation: show 0.4s ease-out calc(var(--wait) + 0.65s) both;
+}
+.medal {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--medal);
+  border: 4px solid var(--rim);
+  color: #1e1b16;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  animation: spin 0.9s ease-out calc(var(--wait) + 0.7s) both;
+}
+.person {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--h) - 4px);
+  z-index: 1;
+  width: 84px;
+  height: 84px;
+  margin-left: -42px;
+  animation: land 0.75s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--wait) + 0.55s) both;
+}
+.face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 5px solid var(--medal);
+  background: #fff;
+  color: #14323f;
+  font-size: 28px;
+  font-weight: 800;
+}
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.crown {
+  position: absolute;
+  left: 50%;
+  top: -34px;
+  width: 54px;
+  margin-left: -27px;
+  transform: rotate(-6deg);
+}
+
+.bit {
+  position: absolute;
+  top: -24px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  animation: fall var(--t) linear var(--wait) 2 both;
+}
+
+@keyframes rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes show {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes land {
+  from { opacity: 0; transform: translateY(-190px) rotate(-14deg); }
+  40% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes spin {
+  from { transform: rotateY(0) scale(0.3); }
+  to { transform: rotateY(360deg) scale(1); }
+}
+@keyframes fall {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate3d(1, 0.6, 0.2, 0deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--x), 620px, 0) rotate3d(1, 0.6, 0.2, 900deg); }
+}
+@keyframes drift {
+  from { transform: translateX(-14px); }
+  to { transform: translateX(26px); }
+}
+
+@media (max-width: 520px) {
+  .block { --d: 56px; }
+  .person { width: 64px; height: 64px; margin-left: -32px; }
+  .face { font-size: 20px; border-width: 4px; }
+  .medal { width: 42px; height: 42px; font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .block, .label, .medal, .person, .cloud { animation: none; }
+  .bit { display: none; }
+  .world { transition: none; }
+}
