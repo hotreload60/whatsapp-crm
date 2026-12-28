@@ -360,6 +360,7 @@ export const GUIDES: Record<string, Guide> = {
       'Pick a day at the top. It opens on today.',
       'Look at the yellow box first: it lists what a person should check.',
       'Wrong tag or amount? Change the tag in the list on the card, or press the pencil for the amount.',
+      'A test or a wrong image? Owners and admins can hide it with the crossed-out eye on the card. It can be brought back at the bottom of the day.',
       'Press Download PDF. It always uses the tags as they are now.',
     ],
     sections: [

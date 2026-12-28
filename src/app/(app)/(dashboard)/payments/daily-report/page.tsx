@@ -5,18 +5,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, FileCheck2, FileText, ImageOff, Loader2, MessageSquare, Pencil, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, EyeOff, FileCheck2, FileText, ImageOff, Loader2, MessageSquare, Pencil, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { PageGuide } from '@/components/guide/page-guide';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { promptDialog } from '@/components/ui/confirm-dialog';
+import { confirmDialog, promptDialog } from '@/components/ui/confirm-dialog';
 import { EXCLUDED_LABEL, RECEIPT_TAGS, TAG_LABEL, totalsOf, type Excluded, type Receipt, type ReceiptTag } from '@/lib/payments/report-types';
 import { cn } from '@/lib/utils';
 
 interface Data {
   day: string;
   rows: Receipt[];
+  /** Admins only. */
+  hidden: Receipt[];
+  canHide: boolean;
   unread: { conversation_id: string; name: string | null; phone: string | null; received_at: string }[];
   canEdit: boolean;
   currency: string;
@@ -81,6 +84,15 @@ export default function DailyReportPage() {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function hide(r: Receipt) {
+    const ok = await confirmDialog({
+      title: 'Hide this screenshot?',
+      description: 'Use this for tests and wrong images. It leaves the report, the totals and new PDFs. The chat stays as it is, and you can bring it back at the bottom of this day.',
+      confirmLabel: 'Hide',
+    });
+    if (ok) await change(r, { value: 'hidden' });
   }
 
   async function editAmount(r: Receipt) {
@@ -216,9 +228,21 @@ export default function DailyReportPage() {
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {current.rows.map((r) => (
-                <ReceiptCard key={r.id} r={r} canEdit={current.canEdit} busy={busy === r.id} money={money} onTag={(value) => void change(r, { value })} onAmount={() => void editAmount(r)} />
+                <ReceiptCard key={r.id} r={r} canEdit={current.canEdit} busy={busy === r.id} money={money} onTag={(value) => void change(r, { value })} onAmount={() => void editAmount(r)} onHide={current.canHide ? () => void hide(r) : undefined} />
               ))}
             </ul>
+          )}
+
+          {current.hidden.length > 0 && (
+            <details className="rounded-2xl border border-border bg-card p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-foreground">Hidden ({current.hidden.length})</summary>
+              <p className="mt-2 text-sm text-muted-foreground">Not in the report, the totals or the PDF. To bring one back, pick a tag on its card.</p>
+              <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {current.hidden.map((r) => (
+                  <ReceiptCard key={r.id} r={r} canEdit busy={busy === r.id} money={money} onTag={(value) => void change(r, { value })} onAmount={() => void editAmount(r)} />
+                ))}
+              </ul>
+            </details>
           )}
 
           {current.saved.length > 0 && (
@@ -255,6 +279,7 @@ function ReceiptCard({
   money,
   onTag,
   onAmount,
+  onHide,
 }: {
   r: Receipt;
   canEdit: boolean;
@@ -262,6 +287,7 @@ function ReceiptCard({
   money: (n: number) => string;
   onTag: (value: string) => void;
   onAmount: () => void;
+  onHide?: () => void;
 }) {
   const [broken, setBroken] = useState(false);
   const name = r.contact_name || 'No name';
@@ -308,7 +334,7 @@ function ReceiptCard({
                 </option>
               ))}
               <optgroup label="Do not count">
-                {(Object.keys(EXCLUDED_LABEL) as Excluded[]).map((x) => (
+                {(Object.keys(EXCLUDED_LABEL) as Excluded[]).filter((x) => x !== 'hidden' || value === 'hidden').map((x) => (
                   <option key={x} value={x}>
                     {EXCLUDED_LABEL[x]}
                   </option>
@@ -321,6 +347,11 @@ function ReceiptCard({
           {canEdit && (
             <Button variant="outline" size="icon" className="size-9" disabled={busy} aria-label={`Correct the amount for ${name}`} onClick={onAmount}>
               <Pencil className="size-3.5" />
+            </Button>
+          )}
+          {onHide && (
+            <Button variant="outline" size="icon" className="size-9" disabled={busy} title="Hide from the report" aria-label={`Hide the screenshot from ${name}`} onClick={onHide}>
+              <EyeOff className="size-3.5" />
             </Button>
           )}
           {r.conversation_id && (

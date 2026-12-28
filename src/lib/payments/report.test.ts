@@ -80,13 +80,15 @@ it('totals leave out what is not counted', () => {
 describe('storing the receipts of a day', () => {
   let tables: Record<string, unknown[]>;
   let writes: { table: string; op: string; v: unknown }[];
+  let hiddenRows: unknown[] = [];
   const db = {
     from(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'in', 'gte', 'lt', 'is', 'ilike', 'order', 'range']) b[m] = () => b;
+      let onlyHidden = false;
+      for (const m of ['select', 'eq', 'in', 'gte', 'lt', 'is', 'ilike', 'order', 'range']) b[m] = (_c: unknown, v: unknown) => ((onlyHidden ||= v === 'hidden'), b);
       b.upsert = (v: unknown) => (writes.push({ table, op: 'upsert', v }), b);
       b.update = (v: unknown) => (writes.push({ table, op: 'update', v }), b);
-      b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: tables[table] ?? [], error: null }).then(ok);
+      b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: onlyHidden ? hiddenRows : (tables[table] ?? []), error: null }).then(ok);
       return b;
     },
   } as never;
@@ -98,7 +100,7 @@ describe('storing the receipts of a day', () => {
     transcript,
     conversations: { contact_id: `p-${id}`, contacts: { name: id, phone: '91', assigned_caller_id: caller, contact_tags: tags.map((name) => ({ tags: { name } })) } },
   });
-  beforeEach(() => ((tables = {}), (writes = [])));
+  beforeEach(() => ((tables = {}), (writes = []), (hiddenRows = [])));
 
   it('adds new receipts, leaves other images and stored rows alone', async () => {
     tables = {
@@ -130,6 +132,20 @@ describe('storing the receipts of a day', () => {
     tables.payment_screenshots = counted('2027-01-07T06:00:00Z');
     await syncReceipts(db, 'acct', { messageId: 'a' });
     expect(writes[0].v).toEqual([expect.objectContaining({ tag: 'advance_paid', excluded: null })]);
+  });
+
+  it('a hidden test does not count as paid before', async () => {
+    const one = (id: string, h: number, text: string) => ({ ...image(id, `PAYMENT RECEIPT: ${text} successful`), conversation_id: 'v', created_at: `2026-12-28T0${h}:00:00Z` });
+    const day = [one('test', 5, '₹3,000'), one('real', 6, '₹1,000')];
+    const tagOfReal = async (excluded: string) => {
+      writes = [];
+      hiddenRows = excluded === 'hidden' ? [{ message_id: 'test' }] : [];
+      tables = { messages: day, payment_screenshots: [{ id: 's', message_id: 'test', matched: true, conversation_id: 'v', amount: 3000, received_at: day[0].created_at }] };
+      await syncReceipts(db, 'acct', { day: '2026-12-28' });
+      return (writes[0].v as { tag: string }[])[0].tag;
+    };
+    expect(await tagOfReal('failed')).toBe('partial_paid');
+    expect(await tagOfReal('hidden')).toBe('advance_paid');
   });
 
   it('someone who registered later is matched, nothing else changes', async () => {

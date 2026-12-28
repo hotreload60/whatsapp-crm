@@ -180,7 +180,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
           callbacks,
           callbackEvents: pays ? callbackEvents : callbackEvents.filter((e) => e.kind !== 'payment_link'),
           payments: ledger?.installments ?? [],
-          screenshots: screenshots.map((s) => ({ ...s, amount: s.amount === null ? null : Number(s.amount) })),
+          screenshots: screenshots.filter((s) => s.excluded !== 'hidden').map((s) => ({ ...s, amount: s.amount === null ? null : Number(s.amount) })),
           convertedAt: conversion[0]?.converted_at ?? null,
           notes,
           moves,
