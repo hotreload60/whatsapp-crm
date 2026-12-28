@@ -29,10 +29,10 @@ export function PlanActions({ plan }: { plan: Plan }) {
         href={purchaseLink(plan)}
         target="_blank"
         rel="noopener noreferrer"
-        className={`mt-5 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors ${
+        className={`mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-full px-4 text-center text-[15px] font-medium transition-colors ${
           plan.highlight
-            ? 'bg-[#f0b28c] text-[#4e3a2a] hover:bg-[#f5c6a8]'
-            : 'border border-[#eaded2] bg-white text-[#614b38] hover:bg-[#fbf6f0]'
+            ? 'bg-[#5fe0a5] text-[#07301f] hover:bg-[#86ebbd]'
+            : 'bg-[#0f1a15] text-white hover:bg-[#0a6b4d]'
         }`}
       >
         <MessageCircle className="h-4 w-4" />
@@ -42,10 +42,10 @@ export function PlanActions({ plan }: { plan: Plan }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium transition-colors ${
+          className={`mt-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] font-medium transition-colors ${
             plan.highlight
-              ? 'text-[#f5c6a8] hover:bg-white/10'
-              : 'text-emerald-800 hover:bg-emerald-50'
+              ? 'text-[#86ebbd] hover:bg-white/10'
+              : 'text-[#07684a] hover:bg-[#e7f6ef]'
           }`}
         >
           <IndianRupee className="h-3.5 w-3.5" />

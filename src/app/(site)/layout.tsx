@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Google_Sans_Flex } from 'next/font/google';
 import '../globals.css';
 
-// Root layout for the public site (the landing page at "/"). Kept separate
+// Root layout for the public site (the landing page at "/" and the
+// policy pages under /legal). Kept separate
 // from the app's root layout — (app)/layout.tsx — so visitors don't
 // download the dashboard's translation catalogue, theme provider, toasts
 // and dialogs. Route groups don't change URLs.
 
-const inter = Inter({ variable: '--font-sans', subsets: ['latin'], display: 'swap' });
+const sans = Google_Sans_Flex({ variable: '--font-sans', subsets: ['latin'], display: 'swap', adjustFontFallback: false, fallback: ['Arial', 'sans-serif'] });
 
 export const metadata: Metadata = {
   applicationName: 'Flowza',
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#f7f8f4',
+  themeColor: '#ffffff',
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
@@ -23,8 +24,8 @@ export const viewport: Viewport = {
 
 export default function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN" data-mode="light" className={`${inter.variable} antialiased`}>
-      <body className="bg-[#f7f8f4] font-sans">{children}</body>
+    <html lang="en-IN" data-mode="light" data-scroll-behavior="smooth" className={`${sans.variable} text-[16px] antialiased motion-safe:scroll-smooth`}>
+      <body className="bg-white font-sans">{children}</body>
     </html>
   );
 }

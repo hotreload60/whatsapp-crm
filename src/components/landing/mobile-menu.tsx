@@ -44,7 +44,7 @@ export function MobileMenu({
       {open && (
         <div
           id="lp-mobile-menu"
-          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-[#e4e9e2] bg-[#fbfcf9] px-5 pt-2 pb-5 shadow-[0_24px_48px_rgba(24,43,30,0.12)] animate-[lp-pop_.18s_ease-out]"
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-[#e4e9e2] bg-white px-5 pt-2 pb-5 shadow-[0_24px_48px_rgba(24,43,30,0.12)] animate-[lp-pop_.18s_ease-out]"
         >
           <ul className="flex flex-col">
             {links.map((n) => (
@@ -52,7 +52,7 @@ export function MobileMenu({
                 <a
                   href={n.href}
                   onClick={() => setOpen(false)}
-                  className="block border-b border-[#edf0eb] py-3 text-base text-[#46544a] transition-colors hover:text-[#17251d]"
+                  className="block border-b border-[#edf0eb] py-3.5 text-base text-[#46544a] transition-colors hover:text-[#17251d]"
                 >
                   {n.label}
                 </a>
@@ -62,7 +62,7 @@ export function MobileMenu({
           <div className="mt-4 grid grid-cols-2 gap-3">
             <Link
               href="/login"
-              className="rounded-xl border border-[#dfe6dd] px-4 py-2.5 text-center text-sm font-medium text-[#24352a] hover:bg-[#f0f4ee]"
+              className="rounded-full border border-[#dfe6dd] px-4 py-2.5 text-center text-sm font-medium text-[#24352a] hover:bg-[#f0f4ee]"
             >
               Sign in
             </Link>
@@ -71,7 +71,7 @@ export function MobileMenu({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setOpen(false)}
-              className="rounded-xl bg-[#1d3928] px-4 py-2.5 text-center text-sm font-semibold text-white"
+              className="rounded-full bg-[#0f1a15] px-4 py-2.5 text-center text-sm font-semibold text-white"
             >
               Book a demo
             </a>

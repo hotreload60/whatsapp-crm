@@ -287,6 +287,13 @@ function SignupPageInner() {
             </Button>
           </form>
 
+          <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+            {t.rich("agree", {
+              terms: (c) => <a href="/legal/terms" target="_blank" className="text-foreground underline underline-offset-2">{c}</a>,
+              privacy: (c) => <a href="/legal/privacy" target="_blank" className="text-foreground underline underline-offset-2">{c}</a>,
+            })}
+          </p>
+
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {t("haveAccount")}{" "}
             <Link
