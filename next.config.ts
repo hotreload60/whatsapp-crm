@@ -94,7 +94,12 @@ const nextConfig: NextConfig = {
   // worker require()s these from node_modules at run time. Keeping them
   // external makes the standalone build ship them in node_modules
   // instead of only inlining them into a server chunk.
-  serverExternalPackages: ["quickjs-emscripten-core", "@jitl/quickjs-singlefile-cjs-release-sync"],
+  serverExternalPackages: ["quickjs-emscripten-core", "@jitl/quickjs-singlefile-cjs-release-sync", "pdfkit"],
+  // The payment report PDF embeds these fonts (src/lib/payments/report-pdf.ts).
+  outputFileTracingIncludes: {
+    "/api/payments/daily-report/pdf": ["./assets/fonts/Poppins-*.ttf"],
+    "/api/automations/cron": ["./assets/fonts/Poppins-*.ttf"],
+  },
 
   /**
    * Cross-origin dev access (Next.js 16).

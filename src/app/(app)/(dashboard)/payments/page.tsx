@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { PageGuide } from '@/components/guide/page-guide';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -21,6 +22,7 @@ import {
   Trash2,
   Undo2,
   UserPlus,
+  FileText,
   Wallet,
   X,
   Download,
@@ -309,6 +311,10 @@ export default function PaymentsPage() {
               Add contact
             </Button>
           )}
+          <Link href="/payments/daily-report" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <FileText className="h-3.5 w-3.5" />
+            Daily report
+          </Link>
           {canManage && (
             <a href="/api/payments/export" download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               <Download className="h-3.5 w-3.5" />

@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
-import { BadgeCheck, IndianRupee, Loader2, Pencil, Percent, RefreshCw, Search, Trash2, Trophy, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, IndianRupee, Loader2, Pencil, Percent, RefreshCw, Search, Trash2, Trophy, UserPlus, UserRound, Users, X } from 'lucide-react';
 
+import { Podium } from '@/components/conversions/podium';
 import { PageGuide } from '@/components/guide/page-guide';
+import { AddPaymentLead } from '@/components/payments/add-payment-lead';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
 import { useIncrementalList } from '@/hooks/use-incremental-list';
 import { SearchNote } from '@/components/search/search-note';
 import type { SearchNote as Note } from '@/lib/search/smart';
@@ -32,9 +35,10 @@ interface Conversion {
 }
 interface Data {
   isAdmin: boolean;
+  range: Range;
   currency: string;
   stats: { customers: number; this_month: number; revenue: number; leads: number; rate: number };
-  byCaller: { caller_id: string | null; name: string; customers: number; revenue: number; leads: number; rate: number }[];
+  byCaller: { caller_id: string | null; name: string; avatar: string | null; customers: number; revenue: number; leads: number; rate: number }[];
   callers: { id: string; name: string }[];
   conversions: Conversion[];
   search_note?: Note;
@@ -62,6 +66,8 @@ export default function ConversionsPage() {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Conversion | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { canSendMessages, can, hasFeature } = useAuth();
 
   useEffect(() => {
     const id = setTimeout(() => setSearch(query.trim()), 300);
@@ -111,6 +117,9 @@ export default function ConversionsPage() {
 
   const s = data?.stats;
   const isAdmin = !!data?.isAdmin;
+  // The period of the numbers on screen (not the one still loading).
+  const shownRange = data?.range ?? range;
+  const winners = (data?.byCaller ?? []).filter((c) => c.caller_id && c.customers > 0).map((c) => ({ ...c, id: c.caller_id! }));
 
   return (
     <div className="space-y-6">
@@ -124,10 +133,18 @@ export default function ConversionsPage() {
             {isAdmin ? 'Leads who paid and became customers — for the whole team.' : 'Your leads who paid and became customers.'}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          {canSendMessages && can('payments', 'edit') && (
+            <Button size="sm" onClick={() => setAdding(true)} disabled={!data}>
+              <UserPlus className="h-3.5 w-3.5" aria-hidden />
+              Add customer
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Headline numbers */}
@@ -149,6 +166,17 @@ export default function ConversionsPage() {
           </div>
         ))}
       </div>
+
+      {isAdmin && (
+        <div className="space-y-3">
+          <RangeTabs range={range} onChange={setRange} label="Period for the top callers" />
+          {winners.length > 0 ? (
+            <Podium key={shownRange} winners={winners} period={RANGES.find((r) => r.key === shownRange)!.label} money={money} />
+          ) : (
+            data && <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">No customers in this period yet. The top callers show here as soon as there are.</p>
+          )}
+        </div>
+      )}
 
       {/* Per-caller leaderboard (admins) */}
       {isAdmin && (data?.byCaller.length ?? 0) > 0 && (
@@ -201,22 +229,7 @@ export default function ConversionsPage() {
           )}
           <SearchNote note={search ? data?.search_note : null} className="mt-1.5" />
         </div>
-        <div role="group" aria-label="When" className="flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              aria-pressed={range === r.key}
-              onClick={() => setRange(r.key)}
-              className={cn(
-                'min-h-9 shrink-0 rounded-lg px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
-                range === r.key ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <RangeTabs range={range} onChange={setRange} label="When" />
       </div>
 
       {/* List */}
@@ -275,9 +288,40 @@ export default function ConversionsPage() {
         </ul>
       )}
 
+      <AddPaymentLead
+        customer
+        open={adding}
+        onOpenChange={setAdding}
+        pickCaller={isAdmin && hasFeature('caller_management') && can('callers', 'edit')}
+        usualPrice={null}
+        currency={data?.currency ?? 'INR'}
+        onAdded={() => void load()}
+      />
+
       {editing && data && (
         <EditDialog key={editing.id} conversion={editing} callers={data.callers} onClose={() => setEditing(null)} onSaved={() => void load()} />
       )}
+    </div>
+  );
+}
+
+function RangeTabs({ range, onChange, label }: { range: Range; onChange: (r: Range) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1">
+      {RANGES.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          aria-pressed={range === r.key}
+          onClick={() => onChange(r.key)}
+          className={cn(
+            'min-h-9 shrink-0 rounded-lg px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
+            range === r.key ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          {r.label}
+        </button>
+      ))}
     </div>
   );
 }

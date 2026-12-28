@@ -6,6 +6,7 @@ import { getCurrentAccount, requireRole } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { UUID_RE } from '@/lib/journeys/api';
 import { PAYMENT_METHODS } from '@/lib/payments/ledger';
+import { isDay } from '@/lib/payments/report';
 import { loadTracking } from '@/lib/payments/tracking';
 
 export async function guard(contactId: string, write: boolean) {
@@ -29,9 +30,9 @@ export async function guard(contactId: string, write: boolean) {
 export function parsePayment(body: Record<string, unknown>, partial = false) {
   const out: Record<string, unknown> = {};
   if (!partial || body.amount !== undefined) {
-    const amount = Number(body.amount);
-    if (!Number.isFinite(amount) || amount <= 0) return { error: 'Enter an amount greater than 0' };
-    out.amount = Math.round(amount * 100) / 100;
+    const amount = Math.round(Number(body.amount) * 100) / 100;
+    if (!(amount > 0 && amount < 1e10)) return { error: 'Enter an amount greater than 0' };
+    out.amount = amount;
   }
   if (body.method !== undefined) {
     const m = body.method === null || body.method === '' ? null : String(body.method);
@@ -39,9 +40,8 @@ export function parsePayment(body: Record<string, unknown>, partial = false) {
     out.method = m;
   }
   if (body.paid_on !== undefined) {
-    const d = String(body.paid_on);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) return { error: 'Choose a valid date' };
-    out.paid_on = d;
+    if (!isDay(body.paid_on)) return { error: 'Choose a valid date' };
+    out.paid_on = body.paid_on;
   }
   if (body.note !== undefined) out.note = String(body.note ?? '').trim().slice(0, 300) || null;
   return { value: out };
