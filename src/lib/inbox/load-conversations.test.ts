@@ -11,10 +11,17 @@ const chat = (n: number, at: string | null = new Date(1e12 - n * 1000).toISOStri
 const many = (from: number, count: number) => Array.from({ length: count }, (_, i) => chat(from + i));
 
 let asked: URL[];
+/** Requests for the details of chats already found; answered from what was found. */
+let details: URL[];
+let detailsFail: boolean;
+let found: Map<string, unknown>;
 /** Answers in order for one table; the last one repeats. */
 let answers: Record<string, (unknown[] | 'fail')[]>;
 beforeEach(() => {
   asked = [];
+  details = [];
+  detailsFail = false;
+  found = new Map();
   answers = {};
 });
 const db = createClient('http://db.test', 'key', {
@@ -22,9 +29,18 @@ const db = createClient('http://db.test', 'key', {
   global: {
     fetch: async (input) => {
       const url = new URL(String(input));
+      const ids = /^in\.\((.*)\)$/.exec(url.searchParams.get('id') ?? '')?.[1].split(',');
+      if (ids) {
+        details.push(url);
+        if (detailsFail) return new Response('{"message":"down"}', { status: 400 });
+        // In no special order, as the database does.
+        const rows = ids.map((id) => found.get(id)).filter(Boolean).reverse();
+        return new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       asked.push(url);
       const queue = answers[url.pathname.split('/').pop()!] ?? [[]];
       const a = queue.length > 1 ? queue.shift()! : queue[0];
+      if (a !== 'fail') for (const row of a as { id: string }[]) found.set(row.id, row);
       return a === 'fail'
         ? new Response('{"message":"down"}', { status: 400 })
         : new Response(JSON.stringify(a), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -60,6 +76,26 @@ describe('inbox loader', () => {
     expect(asked[2].search).toBe(asked[1].search);
   });
 
+  it('finds the chats first, then reads contact and tags of those only', async () => {
+    answers.conversations = [many(0, INBOX_PAGE)];
+    const page = await load({}).next();
+    expect(asked).toHaveLength(1);
+    expect(asked[0].searchParams.get('select')).toBe('id,last_message_at');
+    expect(details).toHaveLength(1);
+    expect(details[0].searchParams.get('select')).toContain('contact_tags');
+    expect(details[0].searchParams.has('order')).toBe(false);
+    expect(page.rows.map((c) => c.id)).toEqual(many(0, INBOX_PAGE).map((c) => c.id));
+  });
+
+  it('when the details fail the page fails, and is asked for again whole', async () => {
+    answers.conversations = [many(0, 2)];
+    const l = load({});
+    detailsFail = true;
+    await expect(l.next()).rejects.toBeTruthy();
+    detailsFail = false;
+    expect((await l.next()).rows).toHaveLength(2);
+  });
+
   it('every condition on the contact has its own alias, never the shown contact', async () => {
     await load({ filter: 'unassigned', tagIds: ['t1'], companies: ['Acme, Inc'] }).next();
     const p = asked[0].searchParams;
@@ -86,7 +122,7 @@ describe('inbox loader', () => {
       [],
     ];
     expect(await load({ filter: 'waiting' }).next()).toMatchObject({ done: true });
-    expect(asked[1].searchParams.get('id')).toBe('in.(c2,c1)');
+    expect(details[0].searchParams.get('id')).toBe('in.(c2,c1)');
   });
 
   it('search: a number is looked up in the database, whatever its age', async () => {
