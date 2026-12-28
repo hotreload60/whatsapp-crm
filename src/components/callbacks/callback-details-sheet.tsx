@@ -20,12 +20,14 @@ import {
   Receipt,
   RotateCcw,
   StickyNote,
+  UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
+import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
 type Status = 'new' | 'called' | 'no_answer' | 'done';
@@ -41,6 +43,7 @@ interface TimelineItem {
 interface Details {
   request: {
     id: string;
+    contact_id: string;
     conversation_id: string | null;
     status: Status;
     source: string | null;
@@ -115,6 +118,7 @@ export function CallbackDetailsSheet({
   onReopen: () => void;
   onPaymentLink: () => void;
 }) {
+  const { can } = useAuth();
   const [data, setData] = useState<Details | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -226,6 +230,13 @@ export function CallbackDetailsSheet({
                   <Hint text="See and reply to their WhatsApp messages in the Inbox.">
                     <Link href={`/inbox?c=${r.request.conversation_id}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
                       <MessageSquare className="h-3.5 w-3.5" /> Open chat
+                    </Link>
+                  </Hint>
+                )}
+                {can('contacts', 'view') && (
+                  <Hint text="Everything about this person on one page.">
+                    <Link href={`/contacts/${r.request.contact_id}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                      <UserRound className="h-3.5 w-3.5" /> Full profile
                     </Link>
                   </Hint>
                 )}

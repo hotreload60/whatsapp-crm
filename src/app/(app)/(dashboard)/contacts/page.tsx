@@ -2,6 +2,8 @@
 
 import { PageGuide } from '@/components/guide/page-guide';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag } from '@/types';
@@ -52,7 +54,6 @@ import {
   X,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
-import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
 import { useCan } from '@/hooks/use-can';
@@ -66,6 +67,9 @@ import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds
 import { useAuth } from '@/hooks/use-auth';
 
 const PAGE_SIZE = 25;
+
+/** The list as it was when a contact was opened, so Back returns to it. */
+let lastView = { search: '', page: 0, tagIds: [] as string[] };
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
@@ -81,25 +85,27 @@ export default function ContactsPage() {
   const { accountId } = useAuth();
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => lastView.search);
   const [note, setNote] = useState<Note>(null);
   // What is searched: the typed text, once typing pauses.
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useState(() => lastView.search.trim());
   useEffect(() => {
     const id = setTimeout(() => setTerm(search.trim()), 300);
     return () => clearTimeout(id);
   }, [search]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(() => lastView.page);
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => lastView.tagIds);
+  useEffect(() => {
+    lastView = { search, page, tagIds: selectedTagIds };
+  }, [search, page, selectedTagIds]);
+  const router = useRouter();
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
   const [editContact, setEditContact] = useState<Contact | null>(null);
   const [editContactTags, setEditContactTags] = useState<ContactTag[]>([]);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [detailContactId, setDetailContactId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -270,8 +276,7 @@ export default function ContactsPage() {
   }
 
   function openDetail(contactId: string) {
-    setDetailContactId(contactId);
-    setDetailOpen(true);
+    router.push(`/contacts/${contactId}`);
   }
 
   function confirmDelete(contact: Contact) {
@@ -635,7 +640,9 @@ export default function ContactsPage() {
                     />
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <Link href={`/contacts/${contact.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-primary hover:underline">
+                      {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    </Link>
                     <EngagementBadge contact={contact} className="ml-2 align-middle" />
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
@@ -780,14 +787,6 @@ export default function ContactsPage() {
           setFormOpen(false);
           openDetail(id);
         }}
-      />
-
-      {/* Contact Detail Sheet */}
-      <ContactDetailView
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        contactId={detailContactId}
-        onUpdated={fetchContacts}
       />
 
       {/* Import Modal */}

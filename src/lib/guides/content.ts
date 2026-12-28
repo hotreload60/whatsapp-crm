@@ -99,7 +99,7 @@ export const GUIDES: Record<string, Guide> = {
         title: 'Inside a chat',
         items: [
           { label: 'Assign', text: 'Give the chat to a team member. For callers this also makes them the lead’s owner.' },
-          { label: 'Tags', text: 'Labels on the contact (see the tag list below). Add or remove them from the contact panel.' },
+          { label: 'Tags', text: 'Labels on the contact (see the tag list below). Add or remove them from the contact page.' },
           { label: 'Notes', text: 'Private notes for the team — the customer never sees them.' },
           { label: 'AI draft', text: 'If the AI agent is on, it can suggest a reply. Always read it before sending.' },
         ],
@@ -114,19 +114,20 @@ export const GUIDES: Record<string, Guide> = {
     tagline: 'Your full list of people — everyone who messaged you, registered, or was imported.',
     steps: [
       'Search by name or phone, or filter by tag.',
-      'Click a contact to see their details, notes, deals and history.',
+      'Click a contact to open their page: details, chat, payments, callbacks, journeys, notes and full history in one place.',
       'Use Import to add many contacts at once from a CSV (Excel) file.',
     ],
     sections: [
       {
-        title: 'Tabs inside a contact',
+        title: 'On a contact page',
         items: [
-          { label: 'Details', text: 'Name, phone, email, company.' },
-          { label: 'Activity', text: 'Everything that happened — messages, tags, journey steps.' },
-          { label: 'Notes', text: 'Private team notes about this person.' },
-          { label: 'Custom fields', text: 'Extra information your business stores (city, course, etc.).' },
-          { label: 'Deals', text: 'Sales opportunities linked to this person.' },
+          { label: 'Top buttons', text: 'Call, open the chat, record a payment or send a template.' },
+          { label: 'Payments', text: 'What they paid, the full price and what is still due.' },
+          { label: 'Latest messages', text: 'The last few WhatsApp messages.' },
+          { label: 'History', text: 'Payments, callbacks, journeys, notes and caller changes, newest first.' },
+          { label: 'Details', text: 'Name, phone, email, company and your own extra fields. Type to change, then Save.' },
           { label: 'Tags', text: 'Labels that group people and drive automatic messages.' },
+          { label: 'Notes', text: 'Private team notes about this person.' },
         ],
       },
     ],
