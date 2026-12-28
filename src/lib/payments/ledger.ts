@@ -42,7 +42,12 @@ export async function loadLedger(db: SupabaseClient, accountId: string, contactI
       .order('paid_on', { ascending: true })
       .order('created_at', { ascending: true }),
   ]);
-  const installments = ((rows ?? []) as Installment[]).map((r) => ({ ...r, amount: Number(r.amount) }));
+  return ledgerOf(plan, rows ?? []);
+}
+
+/** The totals of a lead from their price row and payment rows. */
+export function ledgerOf(plan: Record<string, unknown> | null, rows: unknown[]): Ledger {
+  const installments = (rows as Installment[]).map((r) => ({ ...r, amount: Number(r.amount) }));
   const paid = Math.round(installments.reduce((s, r) => s + r.amount, 0) * 100) / 100;
   const p = plan ? { total_price: Number(plan.total_price), plan: plan.plan as 'full' | 'advance', updated_at: plan.updated_at as string } : null;
   return { plan: p, installments, paid, balance: p ? Math.max(0, Math.round((p.total_price - paid) * 100) / 100) : null };

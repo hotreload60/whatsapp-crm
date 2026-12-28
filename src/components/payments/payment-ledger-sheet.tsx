@@ -3,7 +3,9 @@
 // Payment details for one lead (migration 095): full price, payment type
 // (full / advance), every payment received — editable — and the balance.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { Check, CircleDollarSign, Loader2, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react';
@@ -13,6 +15,7 @@ import { Hint } from '@/components/ui/hint';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
+import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
 const METHODS: { value: string; label: string }[] = [
@@ -128,6 +131,8 @@ export function PaymentLedgerSheet({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const { can } = useAuth();
+  const pathname = usePathname();
   const [data, setData] = useState<LedgerData | null>(null);
   const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState('');
@@ -147,10 +152,13 @@ export function PaymentLedgerSheet({
     [data?.currency]
   );
 
+  const latest = useRef(contactId);
   const load = useCallback(async () => {
+    latest.current = contactId;
     if (!contactId) return;
     const res = await fetch(`/api/payments/${contactId}/ledger`);
     const d = await res.json().catch(() => ({}));
+    if (latest.current !== contactId) return; // another lead was opened meanwhile
     if (!res.ok) {
       toast.error(d.error || 'Could not load payment details');
       return;
@@ -207,6 +215,11 @@ export function PaymentLedgerSheet({
             <div className="min-w-0">
               <SheetTitle className="truncate">{data?.contact.name || data?.contact.phone || 'Payment details'}</SheetTitle>
               <SheetDescription className="tabular-nums">{data?.contact.phone}</SheetDescription>
+              {data && can('contacts', 'view') && !pathname.startsWith('/contacts/') && (
+                <Link href={`/contacts/${data.contact.id}`} className="text-xs font-medium text-primary hover:underline">
+                  Open full profile
+                </Link>
+              )}
             </div>
           </div>
         </SheetHeader>
