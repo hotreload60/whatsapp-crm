@@ -42,7 +42,11 @@ export function PlanActions({ plan }: { plan: Plan }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+          className={`mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium transition-colors ${
+            plan.highlight
+              ? 'text-[#f5c6a8] hover:bg-white/10'
+              : 'text-emerald-800 hover:bg-emerald-50'
+          }`}
         >
           <IndianRupee className="h-3.5 w-3.5" />
           Pay {plan.price} now via UPI
