@@ -61,6 +61,25 @@ export function mergeConversations(prev: Conversation[], rows: Conversation[]): 
   return [...byId.values()].sort((a, b) => chatTime(b) - chatTime(a));
 }
 
+/**
+ * The chats with these ids, in this order, with contact and tags.
+ *
+ * Always find the ids FIRST and read the details here. Asked in one go
+ * (order + limit + contact + tags), Postgres reads the contact and tags of
+ * EVERY chat, each behind a permission check, before it keeps 100: for an
+ * owner or admin that ran past the database's time limit.
+ */
+export async function fetchChats(db: SupabaseClient, ids: readonly string[]): Promise<Conversation[]> {
+  const raw = await fetchByIds(ids, (part) =>
+    db.from('conversations').select(CONVERSATION_SELECT).in('id', part) as unknown as PromiseLike<{
+      data: Parameters<typeof normalizeConversations>[0] | null;
+      error: { message: string } | null;
+    }>,
+  );
+  const byId = new Map(normalizeConversations(raw).map((c) => [c.id, c]));
+  return ids.map((id) => byId.get(id)).filter((c) => c !== undefined);
+}
+
 interface Q {
   eq(c: string, v: unknown): Q;
   neq(c: string, v: unknown): Q;
@@ -151,8 +170,8 @@ export function createInboxLoader(
     let after: { at: string | null; id: string } | null = null;
     let done = false;
     return async () => {
-      if (done) return { rows: [] as Conversation[], done, keep: () => {} };
-      let q = query(CONVERSATION_SELECT, conditions);
+      if (done) return { rows: [] as Conversation[], done, last: undefined, keep: () => {} };
+      let q = query('id, last_message_at', conditions);
       if (after)
         q = after.at
           ? q.or(`last_message_at.lt."${after.at}",and(last_message_at.eq."${after.at}",id.gt.${after.id}),last_message_at.is.null`)
@@ -162,15 +181,17 @@ export function createInboxLoader(
         .order('id')
         .limit(INBOX_PAGE);
       if (error) throw error;
-      const rows = normalizeConversations((data ?? []) as unknown as Parameters<typeof normalizeConversations>[0]);
-      const end = rows.length < INBOX_PAGE;
+      const found = (data ?? []) as unknown as { id: string; last_message_at: string | null }[];
+      const rows = await fetchChats(db, found.map((c) => c.id));
+      const end = found.length < INBOX_PAGE;
+      const last = found.at(-1);
       return {
         rows,
         done: end,
+        last,
         keep: () => {
           done = end;
-          const last = rows.at(-1);
-          if (last) after = { at: last.last_message_at ?? null, id: last.id };
+          if (last) after = { at: last.last_message_at, id: last.id };
         },
       };
     };
@@ -219,22 +240,17 @@ export function createInboxLoader(
         .map((c) => c.id);
     }
     const ids = queue.slice(0, INBOX_PAGE);
-    const rows = await fetchByIds(ids, (part) =>
-      db.from('conversations').select(CONVERSATION_SELECT).in('id', part) as unknown as PromiseLike<{
-        data: Parameters<typeof normalizeConversations>[0] | null;
-        error: { message: string } | null;
-      }>,
-    );
+    const rows = await fetchChats(db, ids);
     queue = queue.slice(INBOX_PAGE);
-    return { rows: normalizeConversations(rows), done: !queue.length, edge: null, note: null };
+    return { rows, done: !queue.length, edge: null, note: null };
   };
 
   const list = stream(base);
   const nextList = async (): Promise<InboxPage> => {
     const p = await list();
     p.keep();
-    const last = p.rows.at(-1);
-    return { rows: p.rows, done: p.done, edge: p.done || !last?.last_message_at ? null : chatTime(last), note: null };
+    const at = p.last?.last_message_at;
+    return { rows: p.rows, done: p.done, edge: p.done || !at ? null : Date.parse(at), note: null };
   };
 
   return {

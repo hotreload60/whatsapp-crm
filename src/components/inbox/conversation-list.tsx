@@ -5,13 +5,9 @@ import { useIncrementalList } from "@/hooks/use-incremental-list";
 import { PageGuide } from "@/components/guide/page-guide";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  CONVERSATION_SELECT,
-  matchesContactFilters,
-  normalizeConversations,
-} from "@/lib/inbox/conversations";
+import { matchesContactFilters } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
-import { chatTime, createInboxLoader, type InboxLoader } from "@/lib/inbox/load-conversations";
+import { chatTime, createInboxLoader, fetchChats, type InboxLoader } from "@/lib/inbox/load-conversations";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
@@ -231,7 +227,7 @@ export function ConversationList({
     (async () => {
       const { data, error } = await createClient()
         .from("conversations")
-        .select(CONVERSATION_SELECT)
+        .select("id")
         .gte("updated_at", new Date(last.at - 60_000).toISOString())
         .order("last_message_at", { ascending: false, nullsFirst: false })
         .limit(MAX_CHANGED);
@@ -242,7 +238,12 @@ export function ConversationList({
       }
       // Too many to catch up with: start over.
       if (data.length === MAX_CHANGED) return startRef.current(true);
-      onConversationsLoadedRef.current(normalizeConversations(data), false);
+      const changed = await fetchChats(createClient(), data.map((c) => c.id)).catch((e) => {
+        console.error("Failed to refresh conversations:", e?.message ?? e);
+        return null;
+      });
+      if (cancelled || !changed) return;
+      onConversationsLoadedRef.current(changed, false);
       if (lastSyncRef.current === last) lastSyncRef.current = { at: startedAt, full: last.full };
     })();
     return () => {
