@@ -11,6 +11,8 @@ import {
   normalizeConversations,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { chatTime, createInboxLoader, type InboxLoader } from "@/lib/inbox/load-conversations";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X, Ban } from "lucide-react";
@@ -18,6 +20,7 @@ import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import { isContactUnsubscribed, OPT_OUT_REVIEW_TAG } from "@/lib/contacts/unsubscribe";
 import { formatDistanceToNow } from "date-fns";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -28,13 +31,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchNote } from '@/components/search/search-note';
-import { smartFilter } from '@/lib/search/smart';
+import { smartFilter, type SearchNote as Note } from '@/lib/search/smart';
 
 interface ConversationListProps {
   activeConversationId: string | null;
   onSelect: (conversation: Conversation) => void;
+  /** Every chat loaded so far, newest first (more than the current filter shows). */
   conversations: Conversation[];
-  onConversationsLoaded: (conversations: Conversation[]) => void;
+  /** Add these chats, or with `replace` start over with them. */
+  onConversationsLoaded: (conversations: Conversation[], replace: boolean) => void;
   /**
    * Increment to force the fetch effect below to refire. The parent
    * bumps this on realtime reconnect / tab visibility → visible so the
@@ -44,6 +49,22 @@ interface ConversationListProps {
   resyncToken?: number;
   initialFilter?: InboxFilter;
 }
+
+/** What the database has answered for one filter + search. */
+interface Loaded {
+  key: string;
+  pages: number;
+  done: boolean;
+  failed: boolean;
+  edge: number | null;
+  /** Chats found by the search. */
+  ids: Set<string>;
+  note: Note;
+}
+
+const FULL_RELOAD_MS = 10 * 60_000;
+/** Most changed chats one refresh reads. */
+const MAX_CHANGED = 500;
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
   open: "bg-primary",
@@ -61,7 +82,7 @@ export function ConversationList({
   initialFilter = "all",
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
-  const { user } = useAuth();
+  const { user, accountId } = useAuth();
   const userId = user?.id ?? null;
   
   const FILTER_OPTIONS: { label: string; value: InboxFilter }[] = useMemo(() => [
@@ -77,6 +98,12 @@ export function ConversationList({
   ], [t]);
 
   const [search, setSearch] = useState("");
+  // What the database is asked for: once the typing pauses.
+  const [searched, setSearched] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => setSearched(search.trim()), search.trim() ? 300 : 0);
+    return () => window.clearTimeout(id);
+  }, [search]);
   const [filter, setFilter] = useState<InboxFilter>(initialFilter);
   const [now, setNow] = useState(() => Date.now());
 
@@ -84,13 +111,14 @@ export function ConversationList({
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-  const [loading, setLoading] = useState(true);
   // Contact-based filters (issue #272). Tags use OR logic (a conversation
   // matches if its contact carries any selected tag), consistent with
   // Broadcast audience filtering. Company is an exact match on the field.
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
+  /** Company → how it is written in the contacts (with or without spaces around it). */
+  const [companySpellings, setCompanySpellings] = useState<Map<string, string[]>>(new Map());
 
   // Keep the latest callback in a ref so the fetch effect below can
   // have a stable, empty-dep identity. Previously the fetch useCallback
@@ -109,83 +137,117 @@ export function ConversationList({
     onConversationsLoadedRef.current = onConversationsLoaded;
   });
 
-  // Latest list, for merging a delta resync without re-downloading all.
-  const conversationsRef = useRef(conversations);
-  useEffect(() => {
-    conversationsRef.current = conversations;
-  }, [conversations]);
+  // The database applies the filter and the search (load-conversations.ts),
+  // so a chat is found however old it is; older chats load on scroll.
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const loaderRef = useRef<{ key: string; loader: InboxLoader; busy: boolean; started: boolean; replace: boolean } | null>(null);
   const lastSyncRef = useRef<{ at: number; full: number } | null>(null);
 
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    const logError = (error: { message: string; details?: string; hint?: string; code?: string }) =>
-      // Supabase errors have non-enumerable properties — log fields explicitly
-      console.error("Failed to fetch conversations:", {
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-        code: error.code,
-      });
-    const byRecent = (a: Conversation, b: Conversation) =>
-      Date.parse(b.last_message_at ?? "") - Date.parse(a.last_message_at ?? "") || 0;
+  const viewKey = JSON.stringify([accountId, userId, filter, selectedTagIds, selectedCompany, searched]);
+  // Null while it loads, and while the search is still being typed.
+  const current = search.trim() === searched && loaded?.key === viewKey ? loaded : null;
 
+  const loadMore = useCallback(async () => {
+    const mine = loaderRef.current;
+    if (!mine || mine.busy) return;
+    mine.busy = true;
+    const startedAt = Date.now();
+    try {
+      const page = await mine.loader.next();
+      if (loaderRef.current !== mine) return;
+      const first = !mine.started;
+      mine.started = true;
+      onConversationsLoadedRef.current(page.rows, first && mine.replace);
+      if ((first && mine.replace) || !lastSyncRef.current) lastSyncRef.current = { at: startedAt, full: startedAt };
+      setLoaded((prev) => {
+        const before = !first && prev?.key === mine.key ? prev : null;
+        return {
+          key: mine.key,
+          pages: (before?.pages ?? 0) + 1,
+          done: page.done,
+          failed: false,
+          edge: page.edge,
+          ids: new Set([...(before?.ids ?? []), ...page.rows.map((c) => c.id)]),
+          note: page.note,
+        };
+      });
+    } catch (error) {
+      if (loaderRef.current !== mine) return;
+      console.error("Failed to load conversations:", (error as { message?: string })?.message ?? error);
+      setLoaded((prev) =>
+        mine.started && prev?.key === mine.key
+          ? { ...prev, failed: true }
+          : { key: mine.key, pages: 0, done: false, failed: true, edge: null, ids: new Set(), note: null },
+      );
+    } finally {
+      mine.busy = false;
+    }
+  }, []);
+
+  const start = useCallback(
+    (replace: boolean) => {
+      if (!accountId || !userId) return;
+      const loader = createInboxLoader(createClient(), {
+        accountId,
+        userId,
+        view: {
+          filter,
+          tagIds: selectedTagIds,
+          companies: selectedCompany === null ? null : (companySpellings.get(selectedCompany) ?? [selectedCompany]),
+          search: searched,
+        },
+      });
+      loaderRef.current = { key: viewKey, loader, busy: false, started: false, replace };
+      void loadMore();
+    },
+    [accountId, userId, filter, selectedTagIds, selectedCompany, companySpellings, searched, viewKey, loadMore],
+  );
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+
+  useEffect(() => {
+    startRef.current(false);
+  }, [viewKey]);
+
+  const retry = useCallback(() => {
+    setLoaded((prev) => (prev ? { ...prev, failed: false } : prev));
+    void loadMore();
+  }, [loadMore]);
+
+  // Resync (focus / reconnect / refresh): only the chats changed since the
+  // last load (updated_at moves on every new message / status change). Start
+  // over at most every 10 min, to pick up contact-only edits and removals.
+  useEffect(() => {
+    if (!resyncToken) return;
+    const last = lastSyncRef.current;
+    const startedAt = Date.now();
+    if (!last || startedAt - last.full >= FULL_RELOAD_MS) {
+      startRef.current(true);
+      return;
+    }
+    let cancelled = false;
     (async () => {
-      const startedAt = Date.now();
-      const last = lastSyncRef.current;
-      // Resync (focus / reconnect): only rows changed since the last load
-      // (updated_at moves on every new message / status change). A full
-      // reload at most every 10 min still picks up contact-only edits.
-      if (last && startedAt - last.full < 10 * 60_000) {
-        const { data, error } = await supabase
-          .from("conversations")
-          .select(CONVERSATION_SELECT)
-          .gte("updated_at", new Date(last.at - 60_000).toISOString())
-          .order("last_message_at", { ascending: false })
-          .limit(500);
-        if (cancelled) return;
-        if (error) return logError(error);
-        const changed = normalizeConversations(data ?? []);
-        if (changed.length) {
-          const map = new Map(conversationsRef.current.map((c) => [c.id, c]));
-          for (const c of changed) map.set(c.id, c);
-          onConversationsLoadedRef.current([...map.values()].sort(byRecent));
-        }
-        lastSyncRef.current = { at: startedAt, full: last.full };
+      const { data, error } = await createClient()
+        .from("conversations")
+        .select(CONVERSATION_SELECT)
+        .gte("updated_at", new Date(last.at - 60_000).toISOString())
+        .order("last_message_at", { ascending: false, nullsFirst: false })
+        .limit(MAX_CHANGED);
+      if (cancelled) return;
+      if (error) {
+        console.error("Failed to refresh conversations:", error.message);
         return;
       }
-
-      // Full load, newest first, in pages: the first page shows at once,
-      // the rest streams in (the API returns at most 1000 rows per request,
-      // so a single query silently dropped older chats).
-      const all: Conversation[] = [];
-      for (let from = 0, size = 300; ; from += size, size = 1000) {
-        const { data, error } = await supabase
-          .from("conversations")
-          .select(CONVERSATION_SELECT)
-          .order("last_message_at", { ascending: false })
-          .order("id")
-          .range(from, from + size - 1);
-        if (cancelled) return;
-        if (error) {
-          logError(error);
-          break;
-        }
-        all.push(...normalizeConversations(data ?? []));
-        onConversationsLoadedRef.current([...all]);
-        setLoading(false);
-        if (!data || data.length < size) break;
-      }
-      setLoading(false);
-      lastSyncRef.current = { at: startedAt, full: startedAt };
+      // Too many to catch up with: start over.
+      if (data.length === MAX_CHANGED) return startRef.current(true);
+      onConversationsLoadedRef.current(normalizeConversations(data), false);
+      if (lastSyncRef.current === last) lastSyncRef.current = { at: startedAt, full: last.full };
     })();
-
     return () => {
       cancelled = true;
     };
-    // `resyncToken` is included so the parent can force a refetch when
-    // the realtime channel reconnects or the tab regains focus — catches
-    // up on any events sent while the WS was disconnected or throttled.
   }, [resyncToken]);
 
   // Team names, to show each lead's caller on its chat (086).
@@ -218,17 +280,40 @@ export function ConversationList({
     };
   }, []);
 
-  // Company options are derived from the loaded conversations — there's no
-  // separate companies table, and only companies with a live conversation
-  // are worth offering as an inbox filter.
-  const companies = useMemo(() => {
-    const set = new Set<string>();
-    for (const c of conversations) {
-      const co = c.contact?.company?.trim();
-      if (co) set.add(co);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [conversations]);
+  // Companies to filter by: there's no companies table, so read them from
+  // the contacts that have a chat.
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+    fetchAll<{ company: string | null }>((from, to) =>
+      supabase
+        .from("contacts")
+        .select("company, conversations!inner(id)")
+        .not("company", "is", null)
+        .neq("company", "")
+        .order("id")
+        .range(from, to),
+    )
+      .then((rows) => {
+        if (cancelled) return;
+        const map = new Map<string, string[]>();
+        for (const { company } of rows) {
+          const name = company?.trim();
+          if (!company || !name) continue;
+          const spellings = map.get(name) ?? [];
+          if (!spellings.includes(company)) map.set(name, [...spellings, company]);
+        }
+        setCompanySpellings(map);
+      })
+      .catch((e) => console.error("Failed to load companies:", e?.message ?? e));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const companies = useMemo(
+    () => [...companySpellings.keys()].sort((a, b) => a.localeCompare(b)),
+    [companySpellings],
+  );
 
   const tagsById = useMemo(() => {
     const m = new Map<string, Tag>();
@@ -249,13 +334,29 @@ export function ConversationList({
       );
     }
 
-    return smartFilter(result, search, {
-      text: (c) => [c.contact?.name, c.last_message_text],
-      phone: (c) => c.contact?.phone,
-      tags: (c) => c.contact?.tags ?? [],
-      names: (c) => [c.contact?.name],
-    });
-  }, [conversations, filter, now, userId, search, selectedTagIds, selectedCompany]);
+    // Newest first; "waiting" and "expiring" come longest waiting first.
+    if (filter !== "waiting" && filter !== "expiring")
+      result = [...result].sort((a, b) => chatTime(b) - chatTime(a));
+
+    if (search.trim()) {
+      // The database's answer, or until it is here what is already loaded.
+      if (current?.pages) return { rows: result.filter((c) => current.ids.has(c.id)), note: current.note };
+      return smartFilter(result, search, {
+        text: (c) => [c.contact?.name, c.last_message_text],
+        phone: (c) => c.contact?.phone,
+        tags: (c) => c.contact?.tags ?? [],
+        names: (c) => [c.contact?.name],
+      });
+    }
+
+    // An older chat known from elsewhere (a search, a link) waits until the
+    // list has reached its place.
+    const edge = current?.edge ?? null;
+    if (edge !== null) result = result.filter((c) => chatTime(c) >= edge);
+    return { rows: result, note: null };
+  }, [conversations, filter, now, userId, search, current, selectedTagIds, selectedCompany]);
+  const settled = Boolean(current?.done);
+  const failed = Boolean(current?.failed);
 
   // Draw rows as the user scrolls (the list can hold thousands of chats).
   const {
@@ -264,6 +365,9 @@ export function ConversationList({
     sentinelRef,
   } = useIncrementalList(filtered, {
     step: 50,
+    onEnd: () => {
+      if (current) void loadMore();
+    },
     resetKey: `${filter}|${search}|${selectedTagIds.join(",")}|${selectedCompany ?? ""}`,
   });
 
@@ -292,6 +396,18 @@ export function ConversationList({
       onSelect(conv);
     },
     [onSelect]
+  );
+
+  // Nothing of this filter / search arrived: say so above the chats that
+  // happen to be loaded. Otherwise where the older chats would follow.
+  const failedAtTop = !current?.pages;
+  const loadFailed = (
+    <div role="alert" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+      <p className="text-sm text-muted-foreground">{t("loadFailed")}</p>
+      <Button variant="outline" size="sm" onClick={retry}>
+        {t("tryAgain")}
+      </Button>
+    </div>
   );
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
@@ -482,16 +598,13 @@ export function ConversationList({
           space — the list then overflows and gets clipped by the
           parent's overflow-hidden with no scrollbar (issue #229). */}
       <ScrollArea className="min-h-0 flex-1">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          </div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 && settled && !failed ? (
           <div className="px-4 py-12 text-center">
             <p className="text-sm text-muted-foreground">{t("noConversations")}</p>
           </div>
         ) : (
           <div className="flex flex-col">
+            {failed && failedAtTop && loadFailed}
             {visibleConversations.map((conv) => (
               <ConversationItem
                 key={conv.id}
@@ -504,7 +617,22 @@ export function ConversationList({
                 }
               />
             ))}
-            {hasMoreRows && <div ref={sentinelRef} className="h-8" aria-hidden />}
+            {failed && !failedAtTop && !hasMoreRows && loadFailed}
+            {(hasMoreRows || (!failed && !settled)) && (
+              // A new key after each page: the observer looks again, also
+              // when the page added nothing to see.
+              <div
+                key={`${current ? current.pages : "-"}:${visibleConversations.length}`}
+                role="status"
+                aria-label={t("loading")}
+                className="relative flex items-center justify-center py-4"
+              >
+                {/* Reaches far up, so the next chats load well before the
+                    end — also when a banner pushes the end off the screen. */}
+                <div ref={sentinelRef} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[800px]" />
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              </div>
+            )}
           </div>
         )}
       </ScrollArea>

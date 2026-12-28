@@ -399,9 +399,15 @@
   },
   "Inbox": {
     "page": {
-      "whatsappNotConnected": "WhatsApp®이 연결되어 있지 않습니다. 설정으로 이동해 계정을 연결하세요."
+      "whatsappNotConnected": "WhatsApp®이 연결되어 있지 않습니다. 설정으로 이동해 계정을 연결하세요.",
+      "openFailed": "이 채팅을 열지 못했습니다.",
+      "tryAgain": "다시 시도",
+      "chatNotFound": "이 채팅을 열 수 없습니다. 다른 상담원의 채팅이거나 삭제되었을 수 있습니다."
     },
     "conversationList": {
+      "loadFailed": "채팅을 불러오지 못했습니다.",
+      "tryAgain": "다시 시도",
+      "loading": "채팅 불러오는 중",
       "searchPlaceholder": "대화 검색...",
       "filterAll": "전체",
       "filterUnread": "읽지 않음",
@@ -468,6 +474,8 @@
       "loadOlder": "이전 메시지 불러오기",
       "loadingOlder": "불러오는 중…",
       "loadOlderFailed": "이전 메시지를 불러오지 못했습니다.",
+      "loadFailed": "메시지를 불러오지 못했습니다.",
+      "tryAgain": "다시 시도",
       "assigneeNoLongerMember": "해당 팀원은 더 이상 이 계정의 멤버가 아닙니다",
       "networkError": "네트워크 오류",
       "documentFallback": "문서",

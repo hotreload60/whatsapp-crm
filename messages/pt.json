@@ -399,9 +399,15 @@
   },
   "Inbox": {
     "page": {
-      "whatsappNotConnected": "O WhatsApp® não está conectado. Vá em Configurações para conectar sua conta."
+      "whatsappNotConnected": "O WhatsApp® não está conectado. Vá em Configurações para conectar sua conta.",
+      "openFailed": "Não foi possível abrir esta conversa.",
+      "tryAgain": "Tentar novamente",
+      "chatNotFound": "Você não pode abrir esta conversa. Ela pode ser de outro atendente ou ter sido excluída."
     },
     "conversationList": {
+      "loadFailed": "Não foi possível carregar as conversas.",
+      "tryAgain": "Tentar novamente",
+      "loading": "Carregando conversas",
       "searchPlaceholder": "Buscar conversas...",
       "filterAll": "Todas",
       "filterUnread": "Não lidas",
@@ -468,6 +474,8 @@
       "loadOlder": "Carregar mensagens anteriores",
       "loadingOlder": "Carregando…",
       "loadOlderFailed": "Não foi possível carregar as mensagens anteriores.",
+      "loadFailed": "Não foi possível carregar as mensagens.",
+      "tryAgain": "Tentar novamente",
       "assigneeNoLongerMember": "Esse colega não é mais membro desta conta",
       "networkError": "erro de rede",
       "documentFallback": "Documento",

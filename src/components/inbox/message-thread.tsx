@@ -196,6 +196,8 @@ export function MessageThread({
   const agentLanguage = useAgentLanguage();
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
+  /** The chat whose messages could not be loaded. */
+  const [failedId, setFailedId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const [olderPages, setOlderPages] = useState<{
@@ -375,7 +377,9 @@ export function MessageThread({
 
       if (error) {
         console.error("Failed to fetch messages:", error);
+        setFailedId(conversationId);
       } else {
+        setFailedId(null);
         const newestPage = ((data ?? []) as Message[]).slice().reverse();
         setOlderPages({
           conversationId,
@@ -1214,6 +1218,13 @@ export function MessageThread({
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          </div>
+        ) : messages.length === 0 && failedId === conversationId ? (
+          <div role="alert" className="flex flex-col items-center justify-center gap-2 py-12">
+            <p className="text-sm text-muted-foreground">{t("loadFailed")}</p>
+            <Button variant="outline" size="sm" onClick={onRefresh}>
+              {t("tryAgain")}
+            </Button>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
