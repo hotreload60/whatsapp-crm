@@ -7,8 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Image from 'next/image';
-import { ArrowUp, BadgeCheck, BookOpen, Bot, CalendarClock, Check, CheckCheck, GitBranch, Inbox, IndianRupee, Languages, MessageCircle, Mic, Pause, Phone, PhoneCall, Play, Radio, Route, Search, Send, StickyNote, Tag, Users } from 'lucide-react';
+import { ArrowUp, BadgeCheck, BookOpen, Bot, CalendarClock, Check, CheckCheck, GitBranch, Inbox, IndianRupee, Languages, Mic, Pause, Phone, PhoneCall, Play, Radio, Route, Search, Send, StickyNote, Tag, Users } from 'lucide-react';
 
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import css from './scene.module.css';
 import { CallbackPanel, InboxPanel, JourneyPanel, MoneyPanel } from './story-panels';
 import { useReducedMotion } from './reveal';
@@ -331,7 +332,7 @@ export function StoryDeck() {
 // ------------------------------------------------------------------ platform layers
 
 const LAYERS = [
-  { title: 'Official WhatsApp Business API', body: 'Your own number, connected through Meta’s Cloud API.', icons: [MessageCircle, BadgeCheck, Phone, Send], face: 'bg-[#0a7f5a] text-white/90', edge: 'bg-[#075c41]' },
+  { title: 'Official WhatsApp Business API', body: 'Your own number, connected through Meta’s Cloud API.', icons: [WhatsAppIcon, BadgeCheck, Phone, Send], face: 'bg-[#0a7f5a] text-white/90', edge: 'bg-[#075c41]' },
   { title: 'Shared inbox and contacts', body: 'Chats, notes, tags and owners in one customer record.', icons: [Inbox, Users, Tag, StickyNote], face: 'bg-[#8fdcb8] text-[#07432f]', edge: 'bg-[#69bd97]' },
   { title: 'Journeys, broadcasts, callbacks', body: 'The follow-up work that runs without anyone remembering it.', icons: [Route, Radio, PhoneCall, GitBranch], face: 'bg-[#d7f3e5] text-[#0a5f45]', edge: 'bg-[#aeddc5]' },
   { title: 'AI, with your own key', body: 'Reply drafts, translation and answers from your knowledge base.', icons: [Bot, Languages, Mic, BookOpen], face: 'bg-white text-[#0a7f5a]', edge: 'bg-[#d5dfd9]' },

@@ -12,12 +12,12 @@ import {
   Check,
   Copy,
   IndianRupee,
-  MessageCircle,
   QrCode,
   Smartphone,
   X,
 } from 'lucide-react';
 
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { PAYMENT, paidLink, purchaseLink, upiLink, type Plan } from './content';
 
 export function PlanActions({ plan }: { plan: Plan }) {
@@ -35,7 +35,7 @@ export function PlanActions({ plan }: { plan: Plan }) {
             : 'bg-[#0f1a15] text-white hover:bg-[#0a6b4d]'
         }`}
       >
-        <MessageCircle className="h-4 w-4" />
+        <WhatsAppIcon className="h-4 w-4" />
         {plan.cta}
       </a>
       {canPay && (
@@ -188,7 +188,7 @@ function PayDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
           rel="noopener noreferrer"
           className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-[#1d2b22] transition-colors hover:bg-white/10"
         >
-          <MessageCircle className="h-4 w-4 text-emerald-700" />
+          <WhatsAppIcon className="h-4 w-4 text-emerald-700" />
           Paid? Send the receipt on WhatsApp
         </a>
         <p className="mt-3 text-center text-[11px] leading-relaxed text-[#78847a]">
