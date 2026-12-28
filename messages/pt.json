@@ -2430,6 +2430,7 @@
     "confirmPasswordPlaceholder": "Repita sua senha",
     "creating": "Criando conta...",
     "submit": "Criar conta",
+    "agree": "Ao criar uma conta, você aceita nossos <terms>Termos</terms> e a <privacy>Política de Privacidade</privacy>.",
     "haveAccount": "Já tem uma conta?",
     "signIn": "Entrar"
   },
