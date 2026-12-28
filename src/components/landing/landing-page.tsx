@@ -13,7 +13,6 @@ import {
   Inbox,
   KeyRound,
   Languages,
-  MessageCircle,
   MessageSquareWarning,
   PhoneCall,
   Plus,
@@ -32,6 +31,7 @@ import {
   Wrench,
 } from 'lucide-react';
 
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { CompareTable } from './compare-table';
 import { CONTACT, FAQS, FEATURES, INDUSTRIES, MARKETING_MESSAGE_PRICE, PLANS, demoLink } from './content';
 import { DotField } from './dot-field';
@@ -82,7 +82,7 @@ export function LandingPage() {
             </p>
             <div className="lp-rise mt-9 flex flex-col items-center justify-center gap-3 [animation-delay:.16s] sm:flex-row">
               <a href={demoLink()} target="_blank" rel="noopener noreferrer" className="group inline-flex h-13 w-full max-w-xs items-center justify-center gap-2 rounded-full bg-[#0f1a15] px-7 text-base font-medium text-white transition-colors hover:bg-[#0a6b4d] sm:w-auto">
-                <MessageCircle className="h-5 w-5 text-[#5fe0a5]" /> Book a free demo
+                <WhatsAppIcon className="h-5 w-5 text-[#5fe0a5]" /> Book a free demo
               </a>
               <a href="#pricing" className="group inline-flex h-13 items-center justify-center gap-2 rounded-full px-6 text-base font-medium text-[#0f1a15] transition-colors hover:bg-[#0f1a15]/5">
                 See plans from ₹999 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -224,7 +224,7 @@ export function LandingPage() {
             <Reveal className="relative">
               <h2 className="mx-auto max-w-3xl text-4xl leading-[1.06] font-medium tracking-[-.04em] text-balance sm:text-6xl">See your own work in Flowza</h2>
               <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-[#2f4a3e]">Tell us how you use WhatsApp today. We’ll show you the same work in Flowza, live and free.</p>
-              <a href={demoLink()} target="_blank" rel="noopener noreferrer" className="mt-9 inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[#0f1a15] px-7 text-base font-medium text-white transition-colors hover:bg-[#0a6b4d]"><MessageCircle className="h-5 w-5 text-[#5fe0a5]" /> Message us on WhatsApp</a>
+              <a href={demoLink()} target="_blank" rel="noopener noreferrer" className="mt-9 inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[#0f1a15] px-7 text-base font-medium text-white transition-colors hover:bg-[#0a6b4d]"><WhatsAppIcon className="h-5 w-5 text-[#5fe0a5]" /> Message us on WhatsApp</a>
               <p className="mt-5 text-base text-[#2f4a3e]">or call <a href={`tel:+${CONTACT.phone}`} className="font-medium text-[#0f1a15] underline underline-offset-4">{CONTACT.phoneDisplay}</a></p>
             </Reveal>
           </div>
