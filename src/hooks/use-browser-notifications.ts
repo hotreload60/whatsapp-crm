@@ -19,6 +19,7 @@ import {
   viewedConversationFromLocation,
   type NotificationLabels,
 } from "@/lib/notifications/browser-notify";
+import { workspaceTitle } from "@/lib/notifications/workspace";
 import { playAlertSound } from "@/lib/notifications/sound";
 
 const serverSnapshot = () => false;
@@ -56,11 +57,12 @@ export function useBrowserNotifications(): void {
   const router = useRouter();
   const t = useTranslations("Settings.browserNotifications.labels");
   const tAlert = useTranslations("Notifications");
-  const { user, accountRole } = useAuth();
+  const { user, accountRole, accountId, account } = useAuth();
   // Who gets the on-screen pop-up: owner/admins and the chat's assignee.
-  const whoRef = useRef({ userId: user?.id ?? null, isAdmin: accountRole === "owner" || accountRole === "admin", tAlert });
+  const who = { userId: user?.id ?? null, isAdmin: accountRole === "owner" || accountRole === "admin", tAlert, accountId, workspace: account?.name };
+  const whoRef = useRef(who);
   useEffect(() => {
-    whoRef.current = { userId: user?.id ?? null, isAdmin: accountRole === "owner" || accountRole === "admin", tAlert };
+    whoRef.current = who;
   });
 
   // Translated labels, read inside the async Realtime callback. Kept in
@@ -93,22 +95,26 @@ export function useBrowserNotifications(): void {
       // failure here just means the generic fallback title.
       const { data } = await supabase
         .from("conversations")
-        .select("assigned_agent_id, contact:contacts(name, wa_username, phone, assigned_caller_id)")
+        .select("account_id, assigned_agent_id, contact:contacts(name, wa_username, phone, assigned_caller_id)")
         .eq("id", msg.conversation_id)
         .maybeSingle();
       if (cancelled) return;
+      const who = whoRef.current;
+      const from = (data as { account_id?: string } | null)?.account_id;
+      if (from && who.accountId && from !== who.accountId) return;
 
       const contact = (data as {
         contact?: { name?: string | null; wa_username?: string | null; phone?: string | null; assigned_caller_id?: string | null } | null;
       } | null)?.contact;
-      const { title, body } = buildNotificationContent(
+      const { title: sender, body } = buildNotificationContent(
         msg,
         pickContactDisplayName(contact),
         labelsRef.current,
       );
 
+      const title = workspaceTitle(who.workspace, sender);
+
       // On-screen pop-up for the people who should act on it.
-      const who = whoRef.current;
       const assignee = (data as { assigned_agent_id?: string | null } | null)?.assigned_agent_id ?? null;
       // A caller's own lead (caller management, 086) counts as theirs too.
       const mine = (assignee && assignee === who.userId) || (!!contact?.assigned_caller_id && contact.assigned_caller_id === who.userId);
