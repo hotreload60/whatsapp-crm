@@ -2,18 +2,17 @@
 
 // Owners / admins with the 'failed_messages' feature (migration 060):
 // a red strip when the scheduler has stopped or the website lead feed is
-// failing (a stopped scheduler can't send its own alarm), and a top-right
-// popup for each new health alert. Renders nothing otherwise.
+// failing (a stopped scheduler can't send its own alarm). A new health
+// alert refreshes it; its pop-up comes from useNotificationPopups.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
+import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import { createClient } from "@/lib/supabase/client";
 
 interface Health {
@@ -25,19 +24,12 @@ const POLL_MS = 2 * 60_000;
 
 export function HealthBanner() {
   const t = useTranslations("FailedMessages");
-  const { hasFeature, canManageMembers } = useAuth();
+  const { hasFeature, canManageMembers, accountId } = useAuth();
   const enabled = hasFeature("failed_messages") && canManageMembers;
   const [health, setHealth] = useState<Health | null>(null);
-  const router = useRouter();
-  const tRef = useRef(t);
-  const routerRef = useRef(router);
-  useEffect(() => {
-    tRef.current = t;
-    routerRef.current = router;
-  }, [t, router]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !accountId) return;
     let cancelled = false;
     const poll = async () => {
       const res = await fetch("/api/health").catch(() => null);
@@ -48,16 +40,9 @@ export function HealthBanner() {
 
     const supabase = createClient();
     const channel = supabase
-      .channel("health-alerts")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (payload) => {
-        const n = payload.new as { type?: string; title?: string; body?: string | null };
-        if (n.type !== "health_alert") return;
-        toast.warning(n.title ?? "", {
-          description: n.body ?? undefined,
-          duration: 30_000,
-          action: { label: tRef.current("banner.open"), onClick: () => routerRef.current.push("/failed-messages") },
-        });
-        void poll();
+      .channel(`health-alerts:${accountId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: notificationsAccountFilter(accountId) }, (payload) => {
+        if ((payload.new as { type?: string }).type === "health_alert") void poll();
       })
       .subscribe();
     return () => {
@@ -65,7 +50,7 @@ export function HealthBanner() {
       clearInterval(id);
       supabase.removeChannel(channel);
     };
-  }, [enabled]);
+  }, [enabled, accountId]);
 
   if (!enabled || !health) return null;
   const down = health.scheduler.ok === false && health.scheduler.last_at;

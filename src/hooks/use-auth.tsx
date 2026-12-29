@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { isDifferentLogin } from "@/lib/auth/tab-user";
 import { clearRequestCache, setCacheOwner, watchChanges } from "@/lib/cache/request-cache";
 import type { User } from "@supabase/supabase-js";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
@@ -205,6 +206,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // a profile for. This prevents redundant re-fetches and toggling
   // profileLoading back to true on window focus events/token refresh.
   const lastFetchedUserIdRef = useRef<string | null>(null);
+  // Who this tab was opened for (survives a sign-out in another tab).
+  const tabUserIdRef = useRef<string | null>(null);
 
   // Shared across init, auth-state-change listener, and the exposed
   // refreshProfile() callback. Reads the current session's user id and
@@ -380,6 +383,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (!mounted) return;
         const currentUser = session?.user ?? null;
+        if (currentUser) tabUserIdRef.current ??= currentUser.id;
         setCacheOwner(currentUser?.id ?? null);
         setUser(currentUser);
         // An error (e.g. the network dropped mid-refresh) is not an answer:
@@ -413,6 +417,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       const currentUser = session?.user ?? null;
+      // Another tab signed in as someone else. The login is shared by all
+      // tabs, so start this one afresh: nothing on screen, and no live
+      // alert, may stay from the previous person or workspace.
+      if (isDifferentLogin(tabUserIdRef.current, currentUser?.id)) {
+        window.location.replace("/dashboard");
+        return;
+      }
+      if (currentUser) tabUserIdRef.current = currentUser.id;
       setCacheOwner(currentUser?.id ?? null);
       setUser(currentUser);
       setSessionChecked(true);

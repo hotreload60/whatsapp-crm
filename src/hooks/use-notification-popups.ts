@@ -7,6 +7,9 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { getNotificationPermission } from "@/lib/notifications/browser-notify";
 import { notificationHref } from "@/lib/notifications/route";
+import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
+import { workspaceTitle } from "@/lib/notifications/workspace";
+import { useAuth } from "@/hooks/use-auth";
 import { useBrowserNotifyPref } from "@/hooks/use-browser-notifications";
 import type { Notification } from "@/types";
 import { playAlertSound } from "@/lib/notifications/sound";
@@ -36,32 +39,37 @@ const EMOJI: Partial<Record<Notification["type"], string>> = {
  * Pops up every new notification for the signed-in user the moment it is
  * created: an on-screen alert with an "Open" action, plus a desktop
  * notification when the tab is in the background and browser
- * notifications are on. RLS limits the stream to the user's own rows.
+ * notifications are on. Only this workspace's rows (RLS: own rows only),
+ * with the workspace name in front.
  * Mount once per dashboard tab (BrowserNotificationsListener).
  */
 export function useNotificationPopups(): void {
   const router = useRouter();
   const t = useTranslations("Notifications");
   const desktopEnabled = useBrowserNotifyPref();
-  const ref = useRef({ router, t, desktopEnabled });
+  const { accountId, account } = useAuth();
+  const workspace = account?.name;
+  const ref = useRef({ router, t, desktopEnabled, workspace });
   useEffect(() => {
-    ref.current = { router, t, desktopEnabled };
+    ref.current = { router, t, desktopEnabled, workspace };
   });
 
   useEffect(() => {
+    if (!accountId) return;
     const supabase = createClient();
     const seen = new Set<string>();
     const channel = supabase
-      .channel("notification-popups")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (payload) => {
+      .channel(`notification-popups:${accountId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: notificationsAccountFilter(accountId) }, (payload) => {
         const n = payload.new as Notification;
+        if (n.account_id !== accountId) return;
         if (seen.has(n.id)) return;
         // Shown by LeadAlertsListener (with its own "Open chat" action).
         if (n.type === "lead_returned") return;
         seen.add(n.id);
-        const { router: r, t: tr, desktopEnabled: desktop } = ref.current;
+        const { router: r, t: tr, desktopEnabled: desktop, workspace: ws } = ref.current;
         const href = notificationHref(n);
-        const title = `${EMOJI[n.type] ?? "🔔"} ${n.title}`;
+        const title = `${EMOJI[n.type] ?? "🔔"} ${workspaceTitle(ws, n.title)}`;
         const open = () => {
           if (href) r.push(href);
           void supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id).is("read_at", null);
@@ -96,5 +104,5 @@ export function useNotificationPopups(): void {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [accountId]);
 }
