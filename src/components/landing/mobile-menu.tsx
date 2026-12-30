@@ -70,6 +70,8 @@ export function MobileMenu({
               href={demoHref}
               target="_blank"
               rel="noopener noreferrer"
+              data-cta="Book a demo"
+              data-cta-location="mobile_menu"
               onClick={() => setOpen(false)}
               className="rounded-full bg-[#0f1a15] px-4 py-2.5 text-center text-sm font-semibold text-white"
             >

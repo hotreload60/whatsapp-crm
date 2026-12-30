@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Google_Sans_Flex } from 'next/font/google';
 import '../globals.css';
+import { MetaPixel } from '@/components/analytics/meta-pixel';
+import { CONTACT } from '@/components/landing/content';
+import { pixelId } from '@/lib/analytics/meta-pixel';
 
 // Root layout for the public site (the landing page at "/" and the
 // policy pages under /legal). Kept separate
@@ -23,9 +26,13 @@ export const viewport: Viewport = {
 };
 
 export default function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const pixel = pixelId();
   return (
     <html lang="en-IN" data-mode="light" data-scroll-behavior="smooth" className={`${sans.variable} text-[16px] antialiased motion-safe:scroll-smooth`}>
-      <body className="bg-white font-sans">{children}</body>
+      <body className="bg-white font-sans">
+        {children}
+        {pixel && <MetaPixel id={pixel} phone={CONTACT.phone} />}
+      </body>
     </html>
   );
 }

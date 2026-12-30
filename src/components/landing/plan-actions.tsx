@@ -27,6 +27,8 @@ export function PlanActions({ plan }: { plan: Plan }) {
     <>
       <a
         href={purchaseLink(plan)}
+        data-cta={plan.cta}
+        data-cta-location="pricing"
         target="_blank"
         rel="noopener noreferrer"
         className={`mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-full px-4 text-center text-[15px] font-medium transition-colors ${
@@ -184,6 +186,8 @@ function PayDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         {/* Then tell us */}
         <a
           href={paidLink(plan)}
+          data-cta="Send the receipt"
+          data-cta-location="payment_window"
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-[#1d2b22] transition-colors hover:bg-white/10"
