@@ -4246,5 +4246,18 @@
   "SmartSearch": {
     "similar": "No exact match. Showing the closest ones.",
     "tag": "Showing leads with the tag “{tag}”."
+  },
+  "Festival": {
+    "skip": "Skip",
+    "playAgain": "Play again",
+    "close": "Close",
+    "effectsOn": "Festive effects: on",
+    "effectsOff": "Festive effects: off",
+    "newYear": {
+      "countdown": "New Year in",
+      "greeting": "Happy New Year",
+      "greetingName": "Happy New Year, {name}!",
+      "wish": "Wishing you a great {year} from Flowza."
+    }
   }
 }

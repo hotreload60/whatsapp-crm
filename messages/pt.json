@@ -4246,5 +4246,18 @@
   "SmartSearch": {
     "similar": "Nenhuma correspondência exata. Mostrando as mais parecidas.",
     "tag": "Mostrando os contatos com a etiqueta “{tag}”."
+  },
+  "Festival": {
+    "skip": "Pular",
+    "playAgain": "Ver de novo",
+    "close": "Fechar",
+    "effectsOn": "Efeitos festivos: ativados",
+    "effectsOff": "Efeitos festivos: desativados",
+    "newYear": {
+      "countdown": "Ano Novo em",
+      "greeting": "Feliz Ano Novo",
+      "greetingName": "Feliz Ano Novo, {name}!",
+      "wish": "A Flowza deseja a você um ótimo {year}."
+    }
   }
 }

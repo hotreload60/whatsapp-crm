@@ -31,6 +31,7 @@ import { CallerDashboard } from '@/components/dashboard/caller-dashboard'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
+import { FestivalBanner } from '@/components/festival/festive-decor'
 
 const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
@@ -38,9 +39,15 @@ const REALTIME_DEBOUNCE_MS = 2_000
 export default function DashboardPage() {
   return (
     <Suspense fallback={null}>
+      <DashboardFestival />
       <DashboardSwitch />
     </Suspense>
   )
+}
+
+function DashboardFestival() {
+  const { profile } = useAuth()
+  return profile ? <FestivalBanner name={profile.full_name} /> : null
 }
 
 /**

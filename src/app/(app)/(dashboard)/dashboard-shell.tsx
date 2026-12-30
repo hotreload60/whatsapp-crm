@@ -13,13 +13,14 @@ import { BrowserNotificationsListener } from "@/components/notifications/browser
 import { LeadAlertsListener } from "@/components/notifications/lead-alerts-listener";
 import { EnableNotificationsPrompt } from "@/components/notifications/enable-notifications-prompt";
 import { FeatureGate } from "@/components/layout/feature-gate";
+import { FestivalHost } from "@/components/festival/festival-host";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading, sessionChecked } = useAuth();
+  const { user, profile, loading, sessionChecked } = useAuth();
   const router = useRouter();
   const t = useTranslations("DashboardShell");
 
@@ -59,6 +60,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <BrowserNotificationsListener />
       {/* Popup when a lost lead writes back (061). Headless. */}
       <LeadAlertsListener />
+      {/* Festival celebration, on festival days only (lib/festivals). Waits
+          for the profile so it can greet the person by name. */}
+      {profile && <FestivalHost userId={user.id} name={profile.full_name} />}
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header onOpenSidebar={() => setSidebarOpen(true)} />
