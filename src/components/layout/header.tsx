@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, PhoneCall, Settings as SettingsIcon, User, CalendarPlus } from "lucide-react";
+import { LogOut, Menu, PartyPopper, PhoneCall, Settings as SettingsIcon, User, CalendarPlus } from "lucide-react";
 import { useOpenCallbacks } from "@/hooks/use-open-callbacks";
 import {
   Avatar,
@@ -18,6 +18,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
+import { FestivalChip } from "@/components/festival/festive-decor";
+import { FestivalLights } from "@/components/festival/festival-strip";
+import { setFestivalEffects, useFestival, useFestivalEffects } from "@/hooks/use-festival";
 import { WhatsAppAlertPills } from "@/components/layout/whatsapp-banner";
 
 const pageTitles: Record<string, string> = {
@@ -55,6 +58,9 @@ import { useWebinarGap } from "@/hooks/use-webinar-gap";
 
 export function Header({ onOpenSidebar }: HeaderProps) {
   const t = useTranslations("Header");
+  const tf = useTranslations("Festival");
+  const festival = useFestival();
+  const festivalEffects = useFestivalEffects();
   const pathname = usePathname();
   const { profile, signOut, hasFeature, can } = useAuth();
   const titleKey = getPageTitleKey(pathname);
@@ -71,7 +77,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
     "U";
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
+    <header className="relative flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
       <div className="flex min-w-0 items-center gap-2">
         {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
         <button
@@ -125,6 +131,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
+        <FestivalChip />
         <ModeToggle />
 
         <DropdownMenu>
@@ -183,6 +190,15 @@ export function Header({ onOpenSidebar }: HeaderProps) {
             <SettingsIcon className="size-4" />
             {t("menuSettings")}
           </DropdownMenuItem>
+          {festival && (
+            <DropdownMenuItem
+              onClick={() => setFestivalEffects(!festivalEffects)}
+              className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+            >
+              <PartyPopper className="size-4" />
+              {festivalEffects ? tf("effectsOn") : tf("effectsOff")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem
             onClick={signOut}
@@ -194,6 +210,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <FestivalLights />
     </header>
   );
 }

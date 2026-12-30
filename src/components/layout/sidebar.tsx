@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { FestivalHat } from "@/components/festival/festive-decor";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { useCallerScoped } from "@/hooks/use-caller-scoped";
@@ -224,7 +225,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href="/dashboard" className="relative flex items-center gap-2">
+            <FestivalHat />
             <Image
               src="/logo.png"
               alt="Flowza"

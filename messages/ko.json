@@ -4246,5 +4246,18 @@
   "SmartSearch": {
     "similar": "정확히 일치하는 항목이 없어 가장 비슷한 결과를 표시합니다.",
     "tag": "“{tag}” 태그가 있는 연락처를 표시합니다."
+  },
+  "Festival": {
+    "skip": "건너뛰기",
+    "playAgain": "다시 보기",
+    "close": "닫기",
+    "effectsOn": "축하 효과: 켜짐",
+    "effectsOff": "축하 효과: 꺼짐",
+    "newYear": {
+      "countdown": "새해까지",
+      "greeting": "새해 복 많이 받으세요",
+      "greetingName": "새해 복 많이 받으세요, {name}님!",
+      "wish": "Flowza가 행복한 {year}년을 기원합니다."
+    }
   }
 }

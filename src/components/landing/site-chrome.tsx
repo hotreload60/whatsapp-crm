@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { CONTACT, demoLink } from './content';
 import { LEGAL_PAGES, legalHref } from './legal-content';
 import { MobileMenu } from './mobile-menu';
+import { FestivalStrip } from '@/components/festival/festival-strip';
 
 const NAV = [
   { href: '/#product', label: 'Product' },
@@ -28,6 +29,7 @@ function Logo() {
 export function SiteHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 bg-white/90 backdrop-blur-xl">
+      <FestivalStrip />
       <nav className="mx-auto flex h-16 max-w-7xl items-center gap-5 px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
         <Logo />
         <div className="hidden items-center gap-1 pl-4 text-[15px] text-[#3c4a43] md:flex">
