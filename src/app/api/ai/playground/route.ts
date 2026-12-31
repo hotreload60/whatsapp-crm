@@ -104,10 +104,11 @@ export async function POST(request: Request) {
     )
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
+      behaviour: config.behaviour,
       mode: 'auto_reply',
       knowledge,
       // Schedule + links (no customer in the playground).
-      liveContext: await buildLiveContext(supabase, accountId, null),
+      liveContext: await buildLiveContext(supabase, accountId, null, config.behaviour?.goal === 'webinar'),
     })
 
     const { text, handoff } = await generateReply({ config, systemPrompt, messages })

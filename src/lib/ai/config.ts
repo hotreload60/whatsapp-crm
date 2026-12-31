@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import type { AiConfig } from './types'
 import { isAiProvider } from './providers/registry'
+import { isBehaviourMissing, parseBehaviour, WEBINAR_BEHAVIOUR, type AiBehaviour } from './behaviour'
 
 interface AiConfigRow {
   provider: AiConfig['provider']
@@ -19,6 +20,7 @@ interface AiConfigRow {
   fallback_model?: string | null
   fallback_base_url?: string | null
   fallback_api_key?: string | null
+  behaviour?: unknown
 }
 
 const BASE_COLUMNS =
@@ -44,7 +46,9 @@ export async function loadAiConfig(
 ): Promise<AiConfig | null> {
   const { requireActive = true } = opts
   const load = (columns: string) => db.from('ai_configs').select(columns).eq('account_id', accountId).maybeSingle()
-  let { data, error } = await load(CONFIG_COLUMNS)
+  let { data, error } = await load(`${CONFIG_COLUMNS}, behaviour`)
+  // Before migration 128 there is no behaviour column.
+  if (isBehaviourMissing(error)) ({ data, error } = await load(CONFIG_COLUMNS))
   // Before migration 096 the backup columns don't exist — keep working without them.
   if (error && /fallback_/.test(error.message)) ({ data, error } = await load(BASE_COLUMNS))
 
@@ -89,8 +93,22 @@ export async function loadAiConfig(
     handoffAgentId: row.handoff_agent_id,
     embeddingsApiKey,
     accountId,
+    behaviour: storedBehaviour(row.behaviour),
     fallback: loadFallback(row, accountId),
   }
+}
+
+/** No column yet (before migration 128) = the old built-in rules, so nothing loosens by itself. */
+const storedBehaviour = (raw: unknown): AiBehaviour => (raw === undefined ? WEBINAR_BEHAVIOUR : parseBehaviour(raw))
+
+/**
+ * Only the behaviour, on or off, without the keys. Null when it can't be
+ * read or the workspace has no AI agent.
+ */
+export async function loadAiBehaviour(db: SupabaseClient, accountId: string): Promise<AiBehaviour | null> {
+  const { data, error } = await db.from('ai_configs').select('behaviour').eq('account_id', accountId).maybeSingle()
+  if (error) return isBehaviourMissing(error) ? WEBINAR_BEHAVIOUR : null
+  return data ? parseBehaviour(data.behaviour) : null
 }
 
 /** Backup provider (096) — null when off, incomplete or undecryptable. */

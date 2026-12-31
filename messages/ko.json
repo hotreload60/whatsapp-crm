@@ -2299,7 +2299,6 @@
     },
     "aiConfig": {
       "title": "에이전트 설정",
-      "description": "직접 발급받은 OpenAI 또는 Anthropic 키를 사용하세요. Flowza은 회원님의 키로 공급자에 직접 요청하므로 좌석당 AI 비용이 없고 데이터도 온전히 회원님의 것입니다. 인박스의 AI 답장 초안, 자동 응답 봇, 플레이그라운드에 사용됩니다.",
       "adminOnlyConfig": "관리자와 소유자만 AI 설정을 변경할 수 있습니다.",
       "loadFailed": "AI 설정을 불러오지 못했습니다",
       "providerAndKey": "공급자 & 키",
@@ -2315,7 +2314,6 @@
       "optionalSemanticSearch": "(선택 — 의미 기반 지식베이스 검색을 활성화합니다)",
       "embeddingsHint": "지식베이스를 임베딩하는 데만 사용되는 OpenAI 키입니다(text-embedding-3-small){sameKeyText}. 비워두면 키워드 검색을 사용합니다. 비우면 의미 기반 검색이 꺼집니다.",
       "sameKeyText": " — 위와 동일한 키를 사용할 수 있습니다",
-      "behaviour": "동작 방식",
       "behaviourDesc": "비즈니스에 대해 어시스턴트에게 알려주세요 — 제품, 어조, 약속해도 되는 것과 안 되는 것. 이 맥락은 초안 작성과 자동 응답 모두에 반영됩니다.",
       "businessContext": "비즈니스 맥락 & 지침",
       "promptPlaceholder": "예: 저희는 커피 장비 매장 Acme입니다. 따뜻하고 간결하게 응대해주세요. 가격이나 배송일은 절대 언급하지 말고 사람에게 인계하세요.",
@@ -2341,7 +2339,101 @@
       "providerOpenAiCompatible": "OpenAI 호환 API",
       "baseUrl": "기본 URL",
       "baseUrlHint": "OpenAI 호환 API의 기본 URL입니다. 예: https://api.groq.com/openai/v1. /chat/completions 경로는 직접 입력하지 않는 경우 자동으로 추가됩니다.",
-      "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요."
+      "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요.",
+      "removeTitle": "AI 에이전트를 삭제할까요?",
+      "removeDesc": "AI가 답장을 멈추고 키, 지침, 동작 설정이 삭제됩니다. 지식 베이스는 유지됩니다.",
+      "status": {
+        "live": "WhatsApp에서 고객에게 답장 중",
+        "drafts": "받은편지함에서 초안만 작성하며 스스로 답장하지 않음",
+        "off": "고객에게 답장하지 않음"
+      },
+      "statusOn": "켜짐",
+      "statusOff": "꺼짐",
+      "section": {
+        "behaviour": "동작",
+        "knowledge": "지식",
+        "replies": "답장",
+        "connection": "연결"
+      },
+      "behaviourNotReady": "이 옵션에는 간단한 데이터베이스 업데이트(마이그레이션 128)가 필요합니다. 그때까지 에이전트는 이전과 같이 작동합니다.",
+      "unsaved": "저장하지 않은 변경 사항이 있습니다",
+      "connectFirst": "시작하려면 AI 키를 추가하세요"
+    },
+    "aiBehaviour": {
+      "goalTitle": "에이전트가 무엇을 해야 하나요?",
+      "goalDesc": "이 워크스페이스에만 적용됩니다.",
+      "quickStart": "빠른 시작:",
+      "preset": {
+        "open": "모두 답변",
+        "sell": "채팅에서 판매",
+        "call": "모두 통화로"
+      },
+      "goal": {
+        "help": "질문에 답변",
+        "sell": "구매 돕기",
+        "call": "통화 예약",
+        "webinar": "웨비나 모집"
+      },
+      "goalHint": {
+        "help": "채팅에서 충분히 답하고 통화를 권하지 않습니다.",
+        "sell": "답한 뒤 주문이나 예약으로 안내합니다.",
+        "call": "답한 뒤 팀의 통화를 제안합니다.",
+        "webinar": "웨비나에 초대한 뒤 통화로 안내합니다. 웨비나 여정용입니다."
+      },
+      "rulesTitle": "채팅에서 말하지 않을 내용은?",
+      "rulesDesc": "모두 끄면 가격을 포함해 비즈니스 정보로 답합니다.",
+      "rule": {
+        "prices_on_call": "가격은 통화로만",
+        "details_on_call": "제품·서비스 상세는 통화로만",
+        "health_safe": "건강 관련 안전 답변"
+      },
+      "ruleOn": {
+        "prices_on_call": "가격, 할인, 결제 조건을 말하지 않고 통화를 제안합니다.",
+        "details_on_call": "포함 내용을 설명하지 않고 통화를 제안합니다.",
+        "health_safe": "의학적 조언이나 결과 약속을 하지 않고, 검사 결과나 신체 사진을 요청하지 않습니다."
+      },
+      "ruleOff": {
+        "prices_on_call": "비즈니스 정보에 적힌 그대로 가격을 알려줍니다.",
+        "details_on_call": "채팅에서 제품과 서비스를 설명합니다.",
+        "health_safe": "건강, 피트니스, 의료 업종이라면 켜세요."
+      },
+      "callTopics": "통화로만 다룰 다른 주제",
+      "callTopicsPlaceholder": "예: 대량 주문, 제휴, 환불",
+      "styleTitle": "어떻게 말해야 하나요?",
+      "styleDesc": "고객이 좋아하는 스타일을 고르세요.",
+      "agentName": "에이전트 이름",
+      "agentNamePlaceholder": "예: Asha",
+      "tone": "말투",
+      "toneName": {
+        "warm": "따뜻하게",
+        "professional": "전문적으로",
+        "playful": "재미있게"
+      },
+      "language": "언어",
+      "languageName": {
+        "auto": "영어 또는 힝글리시",
+        "customer": "고객과 같은 언어",
+        "english": "영어만",
+        "hinglish": "힝글리시만"
+      },
+      "length": "답장 길이",
+      "lengthName": {
+        "short": "짧게",
+        "medium": "보통",
+        "detailed": "자세히"
+      },
+      "emojis": "이모지",
+      "emojiName": {
+        "few": "조금",
+        "none": "없음",
+        "many": "많이"
+      },
+      "ownTitle": "나만의 규칙",
+      "ownDesc": "한 줄에 규칙 하나. 저장한 뒤 플레이그라운드에서 시험해 보세요.",
+      "always": "항상",
+      "never": "절대 금지",
+      "alwaysPlaceholder": "₹500 이상 무료 배송 안내\n배송 지역 묻기",
+      "neverPlaceholder": "다른 브랜드 언급\n당일 배송 약속"
     },
     "aiKnowledge": {
       "loadFailed": "지식베이스를 불러오지 못했습니다",

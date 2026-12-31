@@ -2299,7 +2299,6 @@
     },
     "aiConfig": {
       "title": "Configuração do agente",
-      "description": "Use sua própria chave da OpenAI ou da Anthropic. O Flowza chama o provedor diretamente com a sua chave — sem taxas de IA por usuário, e seus dados continuam seus. Isso alimenta as respostas redigidas por IA na caixa de entrada, o bot de resposta automática e o Playground.",
       "adminOnlyConfig": "Somente administradores e proprietários podem alterar a configuração de IA.",
       "loadFailed": "Falha ao carregar a configuração de IA",
       "providerAndKey": "Provedor e chave",
@@ -2315,7 +2314,6 @@
       "optionalSemanticSearch": "(opcional — habilita a busca semântica na base de conhecimento)",
       "embeddingsHint": "Uma chave da OpenAI usada apenas para gerar embeddings da sua base de conhecimento (text-embedding-3-small){sameKeyText}. Deixe em branco para usar busca por palavras-chave. Apague-a para desativar a busca semântica.",
       "sameKeyText": " — pode ser a mesma chave acima",
-      "behaviour": "Comportamento",
       "behaviourDesc": "Conte ao assistente sobre o seu negócio — produtos, tom, o que ele pode e não pode prometer. Este contexto alimenta tanto os rascunhos quanto as respostas automáticas.",
       "businessContext": "Contexto do negócio e instruções",
       "promptPlaceholder": "ex.: Somos a Acme, uma loja de equipamentos para café. Seja cordial e conciso. Nunca informe preços ou prazos de entrega — encaminhe para um humano nesses casos.",
@@ -2341,7 +2339,101 @@
       "providerOpenAiCompatible": "API compatível com OpenAI",
       "baseUrl": "URL base",
       "baseUrlHint": "URL base da API compatível com OpenAI, por exemplo https://api.groq.com/openai/v1. O caminho /chat/completions é adicionado automaticamente, a menos que você informe esse caminho.",
-      "missingBaseUrl": "Informe a URL base da API compatível com OpenAI."
+      "missingBaseUrl": "Informe a URL base da API compatível com OpenAI.",
+      "removeTitle": "Remover o agente de IA?",
+      "removeDesc": "A IA para de responder e a chave, as instruções e o comportamento são apagados. A base de conhecimento permanece.",
+      "status": {
+        "live": "Respondendo clientes no WhatsApp",
+        "drafts": "Escreve rascunhos na caixa de entrada; não responde sozinho",
+        "off": "Não está respondendo clientes"
+      },
+      "statusOn": "Ativo",
+      "statusOff": "Desligado",
+      "section": {
+        "behaviour": "Comportamento",
+        "knowledge": "Conhecimento",
+        "replies": "Respostas",
+        "connection": "Conexão"
+      },
+      "behaviourNotReady": "Estas opções precisam de uma breve atualização do banco de dados (migração 128). Até lá, o agente funciona como antes.",
+      "unsaved": "Há alterações não salvas",
+      "connectFirst": "Adicione sua chave de IA para começar"
+    },
+    "aiBehaviour": {
+      "goalTitle": "O que seu agente deve fazer?",
+      "goalDesc": "Vale só para este espaço de trabalho.",
+      "quickStart": "Início rápido:",
+      "preset": {
+        "open": "Responder tudo",
+        "sell": "Vender no chat",
+        "call": "Tudo por ligação"
+      },
+      "goal": {
+        "help": "Responder perguntas",
+        "sell": "Ajudar a comprar",
+        "call": "Agendar uma ligação",
+        "webinar": "Encher um webinar"
+      },
+      "goalHint": {
+        "help": "Responde por completo no chat e não insiste em ligação.",
+        "sell": "Responde e depois guia o cliente para pedir ou reservar.",
+        "call": "Responde e depois oferece uma ligação da sua equipe.",
+        "webinar": "Convida para o webinar e depois para uma ligação. Para jornadas com webinar."
+      },
+      "rulesTitle": "O que ele não deve dizer no chat?",
+      "rulesDesc": "Tudo desligado: o agente responde com os dados do seu negócio, inclusive preços.",
+      "rule": {
+        "prices_on_call": "Preços só por ligação",
+        "details_on_call": "Detalhes de produtos e serviços só por ligação",
+        "health_safe": "Respostas seguras sobre saúde"
+      },
+      "ruleOn": {
+        "prices_on_call": "Nunca informa preço, oferta ou condições de pagamento; oferece uma ligação.",
+        "details_on_call": "Não explica o que está incluído; oferece uma ligação.",
+        "health_safe": "Sem conselhos médicos nem resultados prometidos; nunca pede exames ou fotos do corpo."
+      },
+      "ruleOff": {
+        "prices_on_call": "Informa os preços exatamente como estão nos dados do negócio.",
+        "details_on_call": "Explica seus produtos e serviços no chat.",
+        "health_safe": "Ative para negócios de saúde, fitness ou medicina."
+      },
+      "callTopics": "Outros assuntos para tratar por ligação",
+      "callTopicsPlaceholder": "ex.: pedidos grandes, parcerias, reembolsos",
+      "styleTitle": "Como ele deve falar?",
+      "styleDesc": "Escolha o estilo de que seus clientes gostam.",
+      "agentName": "Nome do agente",
+      "agentNamePlaceholder": "ex.: Asha",
+      "tone": "Tom",
+      "toneName": {
+        "warm": "Acolhedor",
+        "professional": "Profissional",
+        "playful": "Divertido"
+      },
+      "language": "Idioma",
+      "languageName": {
+        "auto": "Inglês ou hinglish",
+        "customer": "O do cliente",
+        "english": "Só inglês",
+        "hinglish": "Só hinglish"
+      },
+      "length": "Tamanho da resposta",
+      "lengthName": {
+        "short": "Curta",
+        "medium": "Média",
+        "detailed": "Detalhada"
+      },
+      "emojis": "Emojis",
+      "emojiName": {
+        "few": "Poucos",
+        "none": "Nenhum",
+        "many": "Muitos"
+      },
+      "ownTitle": "Suas próprias regras",
+      "ownDesc": "Uma regra por linha. Teste no Playground depois de salvar.",
+      "always": "Sempre",
+      "never": "Nunca",
+      "alwaysPlaceholder": "Citar a entrega grátis acima de ₹500\nPerguntar a região de entrega",
+      "neverPlaceholder": "Falar de outras marcas\nPrometer entrega no mesmo dia"
     },
     "aiKnowledge": {
       "loadFailed": "Falha ao carregar a base de conhecimento",

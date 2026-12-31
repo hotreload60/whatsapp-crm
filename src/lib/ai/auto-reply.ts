@@ -173,9 +173,10 @@ export async function dispatchInboundToAiReply(
 
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
+      behaviour: config.behaviour,
       mode: 'auto_reply',
       knowledge,
-      liveContext: await buildLiveContext(db, accountId, contactId),
+      liveContext: await buildLiveContext(db, accountId, contactId, config.behaviour?.goal === 'webinar'),
     })
 
     const { text, handoff, paymentClaim, usage, provider: usedProvider, model: usedModel } = await generateReply({

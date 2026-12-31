@@ -8,6 +8,7 @@
 
 export type { AiProviderId as AiProvider } from './providers/registry'
 import type { AiProviderId as AiProvider } from './providers/registry'
+import type { AiBehaviour } from './behaviour'
 
 /**
  * Account AI setup, decrypted and ready to use. Produced by
@@ -34,6 +35,8 @@ export interface AiConfig {
   embeddingsApiKey: string | null
   /** Owning account — lets each call record the provider's rate-limit status (migration 120). */
   accountId?: string
+  /** How the agent behaves: goal, restrictions, style (migration 128). */
+  behaviour?: AiBehaviour
   /** Backup provider tried when the primary fails (migration 096). */
   fallback?: { provider: AiProvider; model: string; baseUrl: string | null; apiKey: string } | null
 }

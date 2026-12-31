@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Sparkles, CheckCircle2, Trash2, Eye, EyeOff } from 'lucide-react';
+import { BookOpen, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, MessageCircleReply, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 import { Button } from '@/components/ui/button';
@@ -11,21 +11,17 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { SettingsPanelHead } from './settings-panel-head';
 import { AiKnowledgeCard } from './ai-knowledge';
+import { AgentBehaviour, Panel } from '@/components/agents/agent-behaviour';
+import { SparkIcon } from '@/components/agents/spark-icon';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+import { OPEN_BEHAVIOUR, parseBehaviour, type AiBehaviour } from '@/lib/ai/behaviour';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
 import type { AiProvider } from '@/lib/ai/types';
 import { AI_PROVIDER_INFO, AI_PROVIDERS } from '@/lib/ai/providers/registry';
@@ -33,6 +29,7 @@ import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
+import { cn } from '@/lib/utils';
 
 const MASKED_KEY = '••••••••••••••••';
 
@@ -46,7 +43,19 @@ const PROVIDER_ORDER: AiProvider[] = [
   ...AI_PROVIDERS.filter((p) => !AI_PROVIDER_INFO[p].freeTier),
 ];
 
-export function AiConfig() {
+const SECTIONS = [
+  { id: 'behaviour', icon: SlidersHorizontal },
+  { id: 'knowledge', icon: BookOpen },
+  { id: 'replies', icon: MessageCircleReply },
+  { id: 'connection', icon: KeyRound },
+] as const;
+/** The editable values as one string (keys are tracked by their own "edited" flags). */
+const snapshot = (...values: unknown[]) => JSON.stringify(values);
+
+type Section = (typeof SECTIONS)[number]['id'];
+
+/** `connection` / `replies`: cards of the page that belong in those sections. */
+export function AiConfig({ connection, replies }: { connection?: React.ReactNode; replies?: React.ReactNode }) {
   const { accountId, accountRole, profileLoading } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
   const t = useTranslations('Settings.aiConfig');
@@ -73,6 +82,12 @@ export function AiConfig() {
   const [maxPerConversation, setMaxPerConversation] = useState(3);
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
+  const [behaviour, setBehaviour] = useState<AiBehaviour>(OPEN_BEHAVIOUR);
+  // False until migration 128 has run: the switches can't be saved yet.
+  const [behaviourReady, setBehaviourReady] = useState(false);
+  const [section, setSection] = useState<Section>('behaviour');
+  // What is saved, to know if there are changes.
+  const [saved, setSaved] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
 
   // Guard keyed on the account (not a bare boolean) so an in-place
@@ -90,7 +105,14 @@ export function AiConfig() {
         toast.error(data.error ?? t('loadFailed'));
         return;
       }
+      setBehaviourReady(Boolean(data.behaviour_ready));
+      if (!data.configured) setSection('connection');
       if (data.configured) {
+        const stored = parseBehaviour(data.behaviour);
+        setBehaviour(stored);
+        setSaved(
+          snapshot(data.provider, data.model, data.base_url ?? '', data.system_prompt ?? '', data.is_active, data.auto_reply_enabled, data.auto_reply_max_per_conversation ?? 20, data.handoff_agent_id ?? '', stored),
+        );
         setConfigured(true);
         setProvider(data.provider);
         setModel(data.model);
@@ -150,7 +172,14 @@ export function AiConfig() {
     auto_reply_enabled: autoReplyEnabled,
     auto_reply_max_per_conversation: maxPerConversation,
     handoff_agent_id: handoffAgentId || null,
+    behaviour: behaviourReady ? behaviour : undefined,
   });
+
+  const dirty =
+    (keyEdited && apiKey.trim() !== '') ||
+    embeddingsKeyEdited ||
+    !configured ||
+    saved !== snapshot(provider, model, baseUrl, systemPrompt, isActive, autoReplyEnabled, maxPerConversation, handoffAgentId, behaviour);
 
   const handleTest = async () => {
     setTesting(true);
@@ -211,6 +240,7 @@ export function AiConfig() {
   };
 
   const handleRemove = async () => {
+    if (!(await confirmDialog({ title: t('removeTitle'), description: t('removeDesc'), destructive: true, confirmLabel: t('remove') }))) return;
     setRemoving(true);
     try {
       const res = await fetch('/api/ai/config', { method: 'DELETE' });
@@ -229,6 +259,8 @@ export function AiConfig() {
         setAutoReplyEnabled(false);
         setSystemPrompt('');
         setHandoffAgentId('');
+        setBehaviour(OPEN_BEHAVIOUR);
+        setSection('connection');
       } else {
         const data = await res.json();
         toast.error(data.error ?? t('removeFailed'));
@@ -253,12 +285,28 @@ export function AiConfig() {
 
   const disabled = !canEdit || saving;
 
+  const status = !configured || !isActive ? 'off' : autoReplyEnabled ? 'live' : 'drafts';
+
   return (
     <div>
-      <SettingsPanelHead
-        title={t('title')}
-        description={t('description')}
-      />
+      <div className="mb-4 flex flex-wrap items-center gap-3.5 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/12">
+          <SparkIcon className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold tracking-tight text-foreground">{behaviour.agent_name.trim() || t('title')}</h2>
+          <p className="text-sm text-muted-foreground">{t(`status.${status}`)}</p>
+        </div>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+            status === 'off' ? 'bg-muted text-muted-foreground' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400',
+          )}
+        >
+          <span className={cn('size-1.5 rounded-full', status === 'off' ? 'bg-muted-foreground' : 'bg-emerald-500')} />
+          {t(status === 'off' ? 'statusOff' : 'statusOn')}
+        </span>
+      </div>
 
       {!canEdit && (
         <p className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
@@ -266,315 +314,341 @@ export function AiConfig() {
         </p>
       )}
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-primary" /> {t('providerAndKey')}
-            </CardTitle>
-            <CardDescription>
-              {t('encryptionNotice')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>{t('provider')}</Label>
-                <Select
-                  value={provider}
-                  onValueChange={(v) => handleProviderChange(v as AiProvider)}
-                  disabled={disabled}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PROVIDER_ORDER.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {AI_PROVIDER_INFO[p].label}
-                        {AI_PROVIDER_INFO[p].freeTier ? ` · ${t('freeTier')}` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+      <div role="tablist" aria-label={t('title')} className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-muted/40 p-1 sm:grid-cols-4">
+        {SECTIONS.map(({ id, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={section === id}
+            onClick={() => setSection(id)}
+            className={cn(
+              'flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+              section === id ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Icon className={cn('size-4', section === id && 'text-primary')} /> {t(`section.${id}`)}
+          </button>
+        ))}
+      </div>
 
+      <div className="space-y-4">
+        {section === 'behaviour' &&
+          (behaviourReady ? (
+            <AgentBehaviour value={behaviour} onChange={setBehaviour} disabled={disabled} />
+          ) : (
+            <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">{t('behaviourNotReady')}</p>
+          ))}
+
+        {section === 'knowledge' && (
+          <>
+            <Panel title={t('businessContext')} description={t('behaviourDesc')}>
               <div className="space-y-2">
-                <Label htmlFor="ai-model">{t('model')}</Label>
-                <Input
-                  id="ai-model"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
+                <Textarea
+                  id="ai-prompt"
+                  aria-label={t('businessContext')}
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  placeholder={t('promptPlaceholder')}
+                  rows={12}
                   disabled={disabled}
-                  list="ai-model-hints"
                 />
-                <datalist id="ai-model-hints">
-                  {AI_PROVIDER_INFO[provider].modelHints.map((m) => (
-                    <option key={m} value={m} />
-                  ))}
-                </datalist>
               </div>
+            </Panel>
+            <AiKnowledgeCard
+              accountId={accountId}
+              canEdit={canEdit}
+              hasEmbeddingsKey={
+                embeddingsKeyEdited
+                  ? embeddingsKey.trim().length > 0
+                  : hasStoredEmbeddingsKey
+              }
+            />
+          </>
+        )}
 
-              {provider === 'openai_compatible' && (
-                <div className="space-y-2">
-                  <Label htmlFor="ai-base-url">{t('baseUrl')}</Label>
-                  <Input
-                    id="ai-base-url"
-                    value={baseUrl}
-                    onChange={(e) => setBaseUrl(e.target.value)}
-                    placeholder="https://api.example.com/v1"
+        {section === 'replies' && (
+          <>
+            <Panel title={t('section.replies')}>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      {t('enableAssistant')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t('enableAssistantDesc')}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={isActive}
+                    onCheckedChange={setIsActive}
                     disabled={disabled}
-                    autoComplete="off"
                   />
-                  <p className="text-xs text-muted-foreground">{t('baseUrlHint')}</p>
                 </div>
-              )}
-            </div>
 
-            <p className="text-xs text-muted-foreground">
-              {AI_PROVIDER_INFO[provider].note}{' '}
-              <a
-                href={AI_PROVIDER_INFO[provider].keyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-primary hover:underline"
-              >
-                {t('getKey', { provider: AI_PROVIDER_INFO[provider].label })}
-              </a>
-            </p>
+                <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      {t('autoReply')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t('autoReplyDesc')}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={autoReplyEnabled}
+                    onCheckedChange={setAutoReplyEnabled}
+                    disabled={disabled || !isActive}
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="ai-key">{t('apiKey')}</Label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="ai-max">{t('maxAutoReplies')}</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {t('maxAutoRepliesDesc')}
+                    </p>
+                  </div>
                   <Input
-                    id="ai-key"
-                    type={showKey ? 'text' : 'password'}
-                    value={apiKey}
+                    id="ai-max"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={maxPerConversation}
+                    onChange={(e) =>
+                      setMaxPerConversation(
+                        Math.min(100, Math.max(1, Number(e.target.value) || 1)),
+                      )
+                    }
+                    disabled={disabled || !autoReplyEnabled}
+                    className="w-20"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="ai-handoff">{t('handoffTo')}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t('handoffToDesc')}
+                  </p>
+                  <Select
+                    value={handoffAgentId || HANDOFF_QUEUE}
+                    onValueChange={(v) =>
+                      setHandoffAgentId(!v || v === HANDOFF_QUEUE ? '' : v)
+                    }
+                    disabled={disabled || !autoReplyEnabled}
+                  >
+                    <SelectTrigger id="ai-handoff">
+                      {/* Base UI renders the raw value (a user id) unless given the label. */}
+                      <SelectValue>
+                        {(() => {
+                          if (!handoffAgentId) return t('handoffQueue');
+                          const m = members.find((x) => x.user_id === handoffAgentId);
+                          return m ? memberLabel(m) : '…';
+                        })()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={HANDOFF_QUEUE}>
+                        {t('handoffQueue')}
+                      </SelectItem>
+                      {members.map((m) => (
+                        <SelectItem key={m.user_id} value={m.user_id}>
+                          {memberLabel(m)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </Panel>
+            {replies}
+          </>
+        )}
+
+        {section === 'connection' && (
+          <>
+            <Panel title={t('providerAndKey')} description={t('encryptionNotice')}>
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>{t('provider')}</Label>
+                    <Select
+                      value={provider}
+                      onValueChange={(v) => handleProviderChange(v as AiProvider)}
+                      disabled={disabled}
+                    >
+                      <SelectTrigger>
+                        <SelectValue>{AI_PROVIDER_INFO[provider].label}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PROVIDER_ORDER.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {AI_PROVIDER_INFO[p].label}
+                            {AI_PROVIDER_INFO[p].freeTier ? ` · ${t('freeTier')}` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="ai-model">{t('model')}</Label>
+                    <Input
+                      id="ai-model"
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                      placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
+                      disabled={disabled}
+                      list="ai-model-hints"
+                    />
+                    <datalist id="ai-model-hints">
+                      {AI_PROVIDER_INFO[provider].modelHints.map((m) => (
+                        <option key={m} value={m} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  {provider === 'openai_compatible' && (
+                    <div className="space-y-2">
+                      <Label htmlFor="ai-base-url">{t('baseUrl')}</Label>
+                      <Input
+                        id="ai-base-url"
+                        value={baseUrl}
+                        onChange={(e) => setBaseUrl(e.target.value)}
+                        placeholder="https://api.example.com/v1"
+                        disabled={disabled}
+                        autoComplete="off"
+                      />
+                      <p className="text-xs text-muted-foreground">{t('baseUrlHint')}</p>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  {AI_PROVIDER_INFO[provider].note}{' '}
+                  <a
+                    href={AI_PROVIDER_INFO[provider].keyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {t('getKey', { provider: AI_PROVIDER_INFO[provider].label })}
+                  </a>
+                </p>
+
+                <div className="space-y-2">
+                  <Label htmlFor="ai-key">{t('apiKey')}</Label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        id="ai-key"
+                        type={showKey ? 'text' : 'password'}
+                        value={apiKey}
+                        onChange={(e) => {
+                          setApiKey(e.target.value);
+                          setKeyEdited(true);
+                        }}
+                        onFocus={() => {
+                          if (!keyEdited && hasStoredKey) {
+                            setApiKey('');
+                            setKeyEdited(true);
+                          }
+                        }}
+                        placeholder={AI_PROVIDER_INFO[provider].keyPlaceholder}
+                        disabled={disabled}
+                        autoComplete="off"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowKey((s) => !s)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        tabIndex={-1}
+                      >
+                        {showKey ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={handleTest}
+                      disabled={disabled || testing}
+                    >
+                      {testing ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="mr-2 h-4 w-4" />
+                      )}
+                      {t('testKey')}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="ai-embeddings-key">
+                    {t('embeddingsKey')}{' '}
+                    <span className="font-normal text-muted-foreground">
+                      {t('optionalSemanticSearch')}
+                    </span>
+                  </Label>
+                  <Input
+                    id="ai-embeddings-key"
+                    type="password"
+                    value={embeddingsKey}
                     onChange={(e) => {
-                      setApiKey(e.target.value);
-                      setKeyEdited(true);
+                      setEmbeddingsKey(e.target.value);
+                      setEmbeddingsKeyEdited(true);
                     }}
                     onFocus={() => {
-                      if (!keyEdited && hasStoredKey) {
-                        setApiKey('');
-                        setKeyEdited(true);
+                      if (!embeddingsKeyEdited && hasStoredEmbeddingsKey) {
+                        setEmbeddingsKey('');
+                        setEmbeddingsKeyEdited(true);
                       }
                     }}
-                    placeholder={AI_PROVIDER_INFO[provider].keyPlaceholder}
+                    placeholder="sk-... (OpenAI)"
                     disabled={disabled}
                     autoComplete="off"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowKey((s) => !s)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    tabIndex={-1}
-                  >
-                    {showKey ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
+                  <p className="text-xs text-muted-foreground">
+                    {t('embeddingsHint', {
+                      sameKeyText: provider === 'openai' ? t('sameKeyText') : '',
+                    })}
+                  </p>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={handleTest}
-                  disabled={disabled || testing}
-                >
-                  {testing ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                  )}
-                  {t('testKey')}
-                </Button>
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ai-embeddings-key">
-                {t('embeddingsKey')}{' '}
-                <span className="font-normal text-muted-foreground">
-                  {t('optionalSemanticSearch')}
-                </span>
-              </Label>
-              <Input
-                id="ai-embeddings-key"
-                type="password"
-                value={embeddingsKey}
-                onChange={(e) => {
-                  setEmbeddingsKey(e.target.value);
-                  setEmbeddingsKeyEdited(true);
-                }}
-                onFocus={() => {
-                  if (!embeddingsKeyEdited && hasStoredEmbeddingsKey) {
-                    setEmbeddingsKey('');
-                    setEmbeddingsKeyEdited(true);
-                  }
-                }}
-                placeholder="sk-... (OpenAI)"
-                disabled={disabled}
-                autoComplete="off"
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('embeddingsHint', {
-                  sameKeyText: provider === 'openai' ? t('sameKeyText') : '',
-                })}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('behaviour')}</CardTitle>
-            <CardDescription>
-              {t('behaviourDesc')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="ai-prompt">{t('businessContext')}</Label>
-              <Textarea
-                id="ai-prompt"
-                value={systemPrompt}
-                onChange={(e) => setSystemPrompt(e.target.value)}
-                placeholder={t('promptPlaceholder')}
-                rows={5}
-                disabled={disabled}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
-              <div>
-                <p className="text-sm font-medium text-foreground">
-                  {t('enableAssistant')}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('enableAssistantDesc')}
-                </p>
-              </div>
-              <Switch
-                checked={isActive}
-                onCheckedChange={setIsActive}
-                disabled={disabled}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
-              <div>
-                <p className="text-sm font-medium text-foreground">
-                  {t('autoReply')}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('autoReplyDesc')}
-                </p>
-              </div>
-              <Switch
-                checked={autoReplyEnabled}
-                onCheckedChange={setAutoReplyEnabled}
-                disabled={disabled || !isActive}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor="ai-max">{t('maxAutoReplies')}</Label>
-                <p className="text-xs text-muted-foreground">
-                  {t('maxAutoRepliesDesc')}
-                </p>
-              </div>
-              <Input
-                id="ai-max"
-                type="number"
-                min={1}
-                max={100}
-                value={maxPerConversation}
-                onChange={(e) =>
-                  setMaxPerConversation(
-                    Math.min(100, Math.max(1, Number(e.target.value) || 1)),
-                  )
-                }
-                disabled={disabled || !autoReplyEnabled}
-                className="w-20"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ai-handoff">{t('handoffTo')}</Label>
-              <p className="text-xs text-muted-foreground">
-                {t('handoffToDesc')}
-              </p>
-              <Select
-                value={handoffAgentId || HANDOFF_QUEUE}
-                onValueChange={(v) =>
-                  setHandoffAgentId(!v || v === HANDOFF_QUEUE ? '' : v)
-                }
-                disabled={disabled || !autoReplyEnabled}
+            </Panel>
+            {connection}
+            {configured && (
+              <Button
+                variant="ghost"
+                onClick={handleRemove}
+                disabled={!canEdit || removing}
+                className="text-destructive hover:text-destructive"
               >
-                <SelectTrigger id="ai-handoff">
-                  {/* Base UI renders the raw value (a user id) unless given the label. */}
-                  <SelectValue>
-                    {(() => {
-                      if (!handoffAgentId) return t('handoffQueue');
-                      const m = members.find((x) => x.user_id === handoffAgentId);
-                      return m ? memberLabel(m) : '…';
-                    })()}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={HANDOFF_QUEUE}>
-                    {t('handoffQueue')}
-                  </SelectItem>
-                  {members.map((m) => (
-                    <SelectItem key={m.user_id} value={m.user_id}>
-                      {memberLabel(m)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-        </Card>
+                {removing ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-2 h-4 w-4" />
+                )}
+                {t('remove')}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
 
-        <AiKnowledgeCard
-          accountId={accountId}
-          canEdit={canEdit}
-          hasEmbeddingsKey={
-            embeddingsKeyEdited
-              ? embeddingsKey.trim().length > 0
-              : hasStoredEmbeddingsKey
-          }
-        />
-
-        <div className="flex items-center justify-between">
-          {configured ? (
-            <Button
-              variant="ghost"
-              onClick={handleRemove}
-              disabled={!canEdit || removing}
-              className="text-destructive hover:text-destructive"
-            >
-              {removing ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="mr-2 h-4 w-4" />
-              )}
-              {t('remove')}
-            </Button>
-          ) : (
-            <span />
-          )}
-
+      {canEdit && dirty && (
+        <div className="sticky bottom-3 z-20 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-popover px-4 py-3 shadow-lg">
+          <p className="text-sm text-muted-foreground">{t(configured ? 'unsaved' : 'connectFirst')}</p>
           <Button onClick={handleSave} disabled={disabled}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t('save')}
           </Button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
