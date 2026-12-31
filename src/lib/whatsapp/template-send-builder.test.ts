@@ -16,6 +16,11 @@ function row(overrides: Partial<MessageTemplate> = {}): MessageTemplate {
 }
 
 describe('buildSendComponents — body', () => {
+  it('takes out the line breaks WhatsApp refuses inside a value', () => {
+    const [body] = buildSendComponents(row({ body_text: 'Hi {{1}}' }), { body: ['Hello!\n\nWelcome.'] });
+    expect(body).toEqual({ type: 'body', parameters: [{ type: 'text', text: 'Hello! Welcome.' }] });
+  });
+
   it('returns [] for a fully-static template (no vars, no media header)', () => {
     expect(buildSendComponents(row())).toEqual([]);
   });
