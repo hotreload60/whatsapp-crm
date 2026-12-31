@@ -10,6 +10,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { loadBroadcastMessages } from '@/lib/inbox/broadcast-messages';
+
 const TZ = 'Asia/Kolkata';
 const fmtDateTime = (d: Date) =>
   new Intl.DateTimeFormat('en-IN', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(d) + ' IST';
@@ -155,6 +157,15 @@ async function leadSection(db: SupabaseClient, accountId: string, contactId: str
   return `About this customer (live from the system):\n${lines.join('\n')}`;
 }
 
+/** What we recently broadcast to them, so a reply like "Yes, interested" makes sense. */
+async function broadcastSection(db: SupabaseClient, accountId: string, contactId: string, now: Date): Promise<string | null> {
+  const sent = (await loadBroadcastMessages(db, { accountId, contactId, since: new Date(now.getTime() - 7 * 864e5), limit: 3 })).filter((m) => m.status !== 'failed' && m.content_text);
+  if (!sent.length) return null;
+  return `Broadcasts our team sent this customer in the last 7 days (genuine messages; their reply may be about the latest one):\n${sent
+    .map((m) => `- ${fmtDateTime(new Date(m.created_at))}: "${m.content_text!.replace(/\s+/g, ' ').slice(0, 500)}"`)
+    .join('\n')}`;
+}
+
 /**
  * The live-facts block for the AI system prompt (empty string if nothing to add).
  * `webinar`: the workspace follows the webinar playbook (behaviour.goal).
@@ -173,6 +184,9 @@ export async function buildLiveContext(db: SupabaseClient, accountId: string, co
     if (contactId) {
       const lead = await leadSection(db, accountId, contactId, now, webinar).catch(() => null);
       if (lead) parts.push(lead);
+      // Webinar workspaces keep exactly the facts their playbook was tuned on.
+      const broadcasts = webinar ? null : await broadcastSection(db, accountId, contactId, now).catch(() => null);
+      if (broadcasts) parts.push(broadcasts);
     }
   } catch (err) {
     console.warn('[ai live-context] failed:', err instanceof Error ? err.message : err);

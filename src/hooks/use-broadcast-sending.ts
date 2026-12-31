@@ -571,7 +571,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       );
       // Structured params (header media, carousel/button values) are
       // frozen too (migration 043) — a scheduled send runs entirely
-      // server-side and has no other way to learn them.
+      // server-side and has no other way to learn them. "Send now" keeps
+      // them too: a resume needs the image, and the inbox shows it.
       const frozenHeaderType = payload.template.header_type;
       const frozenHeaderMediaUrl = payload.headerMediaUrl?.trim();
       const freezeMessageParams = (contact: Contact): SendTimeParams => {
@@ -596,7 +597,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         contact_id: contact.id,
         status: 'pending' as const,
         template_params: paramsByContact.get(contact.id) ?? [],
-        ...(payload.schedule ? { message_params: freezeMessageParams(contact) } : {}),
+        message_params: freezeMessageParams(contact),
         // Personal send time; null = send at the scheduled time (no
         // activity pattern yet).
         ...(smartTimingBase

@@ -13,6 +13,8 @@ import { NextResponse } from 'next/server';
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account';
 import { AREA_FEATURE, atLeast, callersLevel, levelFor, parseAccess, type Area } from '@/lib/auth/permissions';
 import { buildTimeline } from '@/lib/contacts/timeline';
+import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { loadBroadcastMessages, withBroadcasts } from '@/lib/inbox/broadcast-messages';
 import { UUID_RE } from '@/lib/journeys/api';
 import { paymentControl } from '@/lib/payments/access';
 import { ledgerOf } from '@/lib/payments/ledger';
@@ -107,7 +109,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // Payments: only where the account tracks them.
     const pays = tracking.length > 0;
     const chat = chats[0] ?? null;
-    const [plans, installments, control, screenshots, conversion, messages] = await Promise.all([
+    const [plans, installments, control, screenshots, conversion, messages, broadcasts] = await Promise.all([
       part(pays, () => rows<Record<string, unknown>>(supabase.from('payment_plans').select('total_price, plan, updated_at').eq('account_id', accountId).eq('contact_id', id))),
       part(pays, () =>
         rows<Record<string, unknown>>(
@@ -135,6 +137,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
           supabase.from('messages').select('id, sender_type, content_type, content_text, status, created_at').eq('conversation_id', chat!.id).order('created_at', { ascending: false }).limit(6),
         ),
       ),
+      // Service role: a caller sees the broadcasts of their own lead (found above with their RLS).
+      part(sees('inbox'), () => loadBroadcastMessages(supabaseAdmin(), { accountId, contactId: id, limit: 6 })),
     ]);
 
     const ledger = pays ? ledgerOf(plans[0] ?? null, installments) : null;
@@ -169,7 +173,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       fields: fields.map((f) => ({ id: f.id, name: f.field_name, value: valueOf.get(f.id) ?? '' })),
       notes: notes.map((n) => ({ id: n.id, text: n.note_text, at: n.created_at, by: nameOf(n.user_id) })),
       deals: sees('pipelines') ? deals.map((d) => ({ ...d, stage: first(d.stage as { name: string; color: string } | null) })) : null,
-      chat: sees('inbox') ? { conversation: chat, messages: messages.reverse() } : null,
+      chat: sees('inbox') ? { conversation: chat, messages: withBroadcasts(messages.reverse(), broadcasts).slice(-6) } : null,
       journeys: sees('journeys') ? runs : null,
       callbacks: sees('callbacks') ? callbacks : null,
       payments: ledger ? { currency, plan: ledger.plan, paid: ledger.paid, balance: ledger.balance, canDelete: control !== null, customerSince: conversion[0]?.converted_at ?? null } : null,

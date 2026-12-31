@@ -14,6 +14,7 @@ import {
   XCircle,
   MapPin,
   LayoutTemplate,
+  Radio,
   CornerDownLeft,
   Sparkles,
   Reply,
@@ -38,6 +39,7 @@ import {
   templateMessageView,
   type TemplateMessageHeader,
 } from "@/lib/whatsapp/template-message-view";
+import type { BroadcastMessage } from "@/lib/inbox/broadcast-messages";
 import { useTranslations } from "next-intl";
 import { MessageLanguage } from "@/components/inbox/message-language";
 
@@ -247,6 +249,7 @@ function MessageContent({
       // template's name when we have no stored body (legacy rows sent
       // before the fix).
       const view = templateMessageView(message, template);
+      const broadcast = (message as Partial<BroadcastMessage>).broadcast;
       return (
         <div>
           <span
@@ -257,8 +260,8 @@ function MessageContent({
                 : "bg-primary/20 text-primary",
             )}
           >
-            <LayoutTemplate className="h-3 w-3" />
-            {t("template")}
+            {broadcast ? <Radio className="h-3 w-3 shrink-0" /> : <LayoutTemplate className="h-3 w-3" />}
+            {broadcast ? t("broadcast", { name: broadcast.name }) : t("template")}
           </span>
           {view.header && (
             <TemplateHeader header={view.header} message={message} t={t} />

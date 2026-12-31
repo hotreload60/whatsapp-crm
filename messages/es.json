@@ -535,6 +535,7 @@
       "uploadFailed": "Falló la carga."
     },
     "bubble": {
+      "broadcast": "Difusión · {name}",
       "photo": "Foto",
       "video": "Video",
       "audio": "Audio",
