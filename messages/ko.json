@@ -1177,7 +1177,7 @@
         "previewSample": "샘플 데이터로 미리보기를 표시합니다.",
         "noPreview": "미리보기를 사용할 수 없습니다.",
         "headerPreviewAlt": "헤더 미리보기",
-        "mediaUrlRequired": "이 템플릿을 보내려면 미디어 URL이 필요합니다.",
+        "mediaUrlRequired": "이 템플릿을 보내려면 파일을 업로드하거나 링크를 붙여넣으세요.",
         "mediaUrlInvalid": "올바른 http(s) URL을 입력하세요.",
         "enterValue": "값을 입력하세요...",
         "loadingFields": "불러오는 중…",
