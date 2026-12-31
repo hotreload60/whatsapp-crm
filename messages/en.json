@@ -1177,7 +1177,7 @@
         "previewSample": "Showing preview with sample data.",
         "noPreview": "Preview not available.",
         "headerPreviewAlt": "Header preview",
-        "mediaUrlRequired": "A media URL is required to send this template.",
+        "mediaUrlRequired": "Upload a file or paste a link to send this template.",
         "mediaUrlInvalid": "Enter a valid http(s) URL.",
         "enterValue": "Enter value...",
         "loadingFields": "Loading…",

@@ -1177,7 +1177,7 @@
         "previewSample": "Mostrando vista previa con datos de ejemplo.",
         "noPreview": "Vista previa no disponible.",
         "headerPreviewAlt": "Vista previa del encabezado",
-        "mediaUrlRequired": "Se necesita una URL de archivo para enviar esta plantilla.",
+        "mediaUrlRequired": "Sube un archivo o pega un enlace para enviar esta plantilla.",
         "mediaUrlInvalid": "Ingresa una URL http(s) válida.",
         "enterValue": "Ingresa un valor...",
         "loadingFields": "Cargando…",

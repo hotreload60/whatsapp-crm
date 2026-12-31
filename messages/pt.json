@@ -1177,7 +1177,7 @@
         "previewSample": "Mostrando pré-visualização com dados de exemplo.",
         "noPreview": "Pré-visualização indisponível.",
         "headerPreviewAlt": "Pré-visualização do cabeçalho",
-        "mediaUrlRequired": "É necessária uma URL de mídia para enviar este modelo.",
+        "mediaUrlRequired": "Envie um arquivo ou cole um link para enviar este modelo.",
         "mediaUrlInvalid": "Informe uma URL http(s) válida.",
         "enterValue": "Informe o valor...",
         "loadingFields": "Carregando…",

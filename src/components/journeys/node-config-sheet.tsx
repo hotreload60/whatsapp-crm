@@ -5,6 +5,7 @@ import { Check, Copy, FlaskConical, Loader2, Plus, Trash2, X } from 'lucide-reac
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utils';
+import { MediaUploadButton } from '@/components/media-upload-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -737,6 +738,11 @@ Content-Type: application/json
               ))}
             </select>
           </Field>
+          <MediaUploadButton
+            key={`${node.id}-${cfg.media_type}`}
+            kind={cfg.media_type}
+            onUploaded={(url, name) => set(cfg.media_type === 'document' && !cfg.filename ? { url, filename: name } : { url })}
+          />
           <Field label={t('form.mediaUrl')} help={t('form.mediaUrlHelp')}>
             <ExprInput value={cfg.url ?? ''} onChange={(url) => set({ url })} suggestions={suggestions} placeholder="https://…/catalog.pdf" />
           </Field>
