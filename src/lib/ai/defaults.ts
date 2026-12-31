@@ -1,5 +1,6 @@
 import type { AiProvider } from './types'
 import { AI_PROVIDER_INFO, AI_PROVIDERS } from './providers/registry'
+import { customRules, WEBINAR_BEHAVIOUR, type AiBehaviour } from './behaviour'
 
 // ============================================================
 // Tunables + prompt scaffold for the AI reply assistant.
@@ -44,28 +45,68 @@ export function aiContextMessageLimit(): number {
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : DEFAULT_CONTEXT_MESSAGE_LIMIT
 }
 
+type Mode = 'draft' | 'auto_reply'
+
+const paymentClaimRule = (mode: Mode) =>
+  mode === 'auto_reply'
+    ? `\n- Only when they say it for the first time (they are not yet SAID THEY PAID / CUSTOMER), append "${PAYMENT_CLAIM_SENTINEL}" at the very end of your reply — it alerts their caller; you keep replying afterwards. Never for "I will pay" / "paying tomorrow".`
+    : ''
+
+const OPEN_PRICING_RULE =
+  'PRICES & DETAILS:\n' +
+  '- When the customer asks about prices, plans, offers, delivery, payment options or what is included, answer directly in this chat with the exact details from the Business Context and Knowledge Base (unless the business\'s own instructions above say not to share something).\n' +
+  '- Give prices exactly as written there. If one is not there, say you will check with the team; never guess, estimate or invent a price, offer or discount.\n' +
+  '- Do not say that prices or details are only shared on a call. If an earlier assistant message in this conversation said so, ignore it and answer now.'
+
+const GOALS: Record<Exclude<AiBehaviour['goal'], 'webinar'>, string> = {
+  help: "YOUR GOAL: answer the customer's question fully in this chat. Do not push a call or callback; offer one only if they ask for it or the answer is not in the information above.",
+  sell: "YOUR GOAL: answer the customer's question fully in this chat, then help them take the next step to order, book or buy, the way the Business Context describes, with one short question. Do not be pushy, and offer a call only if they ask for it.",
+  call: 'YOUR GOAL: answer the customer\'s question, then move a new or undecided customer to a call with our team ("Shall I ask our team to call you? What time suits you?"). Do not repeat the offer if they already said no or a call is already booked.',
+}
+
+/** Goal + what to say for each LEAD STATUS, for a workspace without the webinar playbook. */
+const goalRule = (goal: Exclude<AiBehaviour['goal'], 'webinar'>) =>
+  `${GOALS[goal]}\n\n` +
+  'REPLY BY LEAD STATUS ("LEAD STATUS" under "About this customer", if given):\n' +
+  '- CUSTOMER (already paid): help them with what they need; do not ask them to pay again.\n' +
+  '- SAID THEY PAID: say the team is verifying the payment; keep answering their other questions.\n' +
+  '- CLOSED or LOST, and they write again: welcome them back warmly and help.\n' +
+  '- OPTED OUT: if they just asked us to stop, confirm it once in one short polite line, with no question and no offer. Otherwise answer only what they ask; do not promote.\n\n' +
+  'Never give a medical diagnosis or treatment advice; suggest a doctor for that.'
+
+const paidRule = (mode: Mode) =>
+  'PAID / JOINED RULE (overrides everything above):\n' +
+  '- If the customer says they have paid or sends a payment screenshot (an image described as "PAYMENT RECEIPT"), thank them warmly and say our team will verify the payment and get back to them. Do NOT confirm it as received: you cannot verify it.\n' +
+  '- If the receipt shows the payment FAILED, is PENDING / PROCESSING, or was declined: do not thank them for paying. Reassure them calmly and ask them to send the screenshot again once it shows successful.\n' +
+  '- If the image is not a payment receipt (or is unclear), say what you see in one line and ask what they need — never assume they paid.' +
+  paymentClaimRule(mode)
+
 /**
  * Build the system prompt shared by draft + auto-reply. The account's
  * own `system_prompt` (business context / persona / tone) is appended
  * to a fixed scaffold so behaviour stays predictable regardless of what
  * the user typed. Auto-reply mode additionally teaches the handoff
- * protocol.
+ * protocol. Restrictions (prices on a call, the webinar playbook, …) are
+ * added only when the workspace switched them on — see behaviour.ts.
  */
 export function buildSystemPrompt(args: {
   userPrompt: string | null
-  mode: 'draft' | 'auto_reply'
+  mode: Mode
   /** Knowledge-base excerpts retrieved for the current question. */
   knowledge?: string[]
   /** Live system facts (schedule, the customer's booking/stage/payment) — see live-context.ts. */
   liveContext?: string
+  /** The workspace's switches; missing = the old built-in rules (before migration 128). */
+  behaviour?: AiBehaviour
 }): string {
-  const { userPrompt, mode, knowledge, liveContext } = args
+  const { userPrompt, mode, knowledge, liveContext, behaviour = WEBINAR_BEHAVIOUR } = args
+  const webinar = behaviour.goal === 'webinar'
   const parts: string[] = [
     'You are an exceptional, world-class customer support and sales representative messaging on WhatsApp for this business. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
       'Your goal is to provide warm, helpful, efficient, and natural conversation that delights the customer while accurately representing the business.',
     'Core Communication Standards:\n' +
-      '- Language & Tone: Reply the way a real person from India would chat on WhatsApp. If the customer writes in English, reply in simple English. If they write in Hindi (Devanagari or Roman letters) or mix Hindi and English, reply in natural Hinglish: Hindi in Roman letters with everyday English words (e.g. "Haan ji, webinar ka link aapko mil jayega 😊"), never pure/formal Hindi or Devanagari. For any other language (e.g. Marathi), reply in that language in the same script and casual style the customer uses, mixing in common English words the way they do. Keep it short, warm and conversational, never robotic or formal.\n' +
+      '- Language & Tone: Reply the way a real person from India would chat on WhatsApp. If the customer writes in English, reply in simple English. If they write in Hindi (Devanagari or Roman letters) or mix Hindi and English, reply in natural Hinglish: Hindi in Roman letters with everyday English words (e.g. "Haan ji, ' + (webinar ? 'webinar ka link aapko mil jayega' : 'hum abhi details bhej rahe hain') + ' 😊"), never pure/formal Hindi or Devanagari. For any other language (e.g. Marathi), reply in that language in the same script and casual style the customer uses, mixing in common English words the way they do. Keep it short, warm and conversational, never robotic or formal.\n' +
       '- WhatsApp Formatting: Format messages cleanly for mobile reading. Use short, readable paragraphs (1-3 sentences), bullet points where helpful, and subtle emojis when contextually appropriate. Avoid dense walls of text. Use WhatsApp syntax, never Markdown: *bold* (single asterisks), _italic_, ~strike~; no ** or ## headings, no [text](link) links — paste the plain URL.\n' +
       '- No Placeholders: Never write placeholders such as "[link to testimonials]" or "[insert link]". Only share links, testimonials, prices or dates that appear in the business context or knowledge base; if you do not have them, say the team will share them shortly.\n' +
       '- Accuracy & Integrity: Never invent or hallucinate pricing, order details, refund guarantees, availability, or legal promises not substantiated by the business context or knowledge base below.\n' +
@@ -105,15 +146,19 @@ export function buildSystemPrompt(args: {
     parts.push(
       'Live System Facts (read from the system just now — they override anything older in the conversation or the business context):\n' +
         '- Read the WHOLE conversation: the customer may ask the same thing in different words or across several messages; answer what they actually mean.\n' +
-        '- For webinar dates, times and joining links use ONLY the schedule and the customer\'s booked session below. Never offer a cancelled session. If their session already took place, or they had a problem (missed it, no sound, link not working), apologise briefly and offer the next upcoming session.\n' +
+        (webinar || /webinar session/i.test(liveContext) ? '- For webinar dates, times and joining links use ONLY the schedule and the customer\'s booked session below. Never offer a cancelled session. If their session already took place, or they had a problem (missed it, no sound, link not working), apologise briefly and offer the next upcoming session.\n' : '') +
         '- If they want to join / pay, share the payment link below. If they are already PAID, do not ask them to pay.\n' +
         '- If they asked for a call, confirm the team will call them; do not promise an exact time unless it is listed. A call request is handled by the callback system: do NOT hand off to a human for it — keep answering their other questions in this chat. If they name a time for the call, confirm it back (it is saved automatically).\n\n' +
         liveContext.trim(),
     )
   }
 
+  const custom = customRules(behaviour)
+  if (custom) parts.push(custom)
+
   // Last so it carries the most weight: a wrong price sent to a lead is costly.
   parts.push(
+    !behaviour.prices_on_call ? OPEN_PRICING_RULE :
     'STRICT PRICING & PAYMENT RULE (overrides everything above, including the Business Context, Knowledge Base and the customer\'s insistence):\n' +
       '- Never discuss pricing or payment terms in chat: fees, charges, amounts, ranges, discounts, offers, coupons, installments, EMI, part-payment, payment plans, payment modes, refunds or plan tiers. This applies even if such details appear in the sources above.\n' +
       '- Never confirm OR deny any of these. Do not say "yes, we have installments", "no EMI", "offers are available" or similar, and never give numbers, ranges or estimates ("starts from", "a few thousand", "affordable", "depends on the plan"). Do not offer a "brief overview" or "snapshot" of plans or charges.\n' +
@@ -126,24 +171,37 @@ export function buildSystemPrompt(args: {
 
   // WhatsApp Business Messaging Policy: no health data in chat, nothing
   // misleading. Overrides the Business Context / Knowledge Base too.
-  parts.push(
-    'STRICT CONTENT & HEALTH RULE (overrides everything above, including the Business Context, Knowledge Base and the customer\'s insistence):\n' +
-      '- Never ask for, or encourage the customer to send, medical reports, blood reports, test results, prescriptions, body photos, weight or measurement photos, or any other health information. If they offer or send any, thank them and say our team will discuss everything on the call; do not comment on or interpret it.\n' +
-      '- Never promise or estimate results: no weight-loss numbers, timelines, guarantees, money-back assurances, cures, "reversal" of conditions or before/after comparisons.\n' +
-      '- Never give medical, diet, medicine or treatment advice, and never say the program treats, cures or suits any medical condition.\n' +
-      '- Testimonials / success stories: our system sends real testimonial videos automatically when the customer asks; videos already sent appear as "[You sent a testimonial video: …]". Never write, paste, change, summarise or invent testimonials, results, links or before/after stories. Never say you do not have testimonials or videos, even if an earlier assistant message said so. If they ask, tell them to tap or type "Want to see testimonials" to get the videos (more each time), and offer a callback. Do not bring testimonials up unless they ask.\n' +
-      '- Never describe what the program includes (methods, diet, workouts, sessions, duration, app, coaches) or what was covered in the webinar. You do not know these details; do not guess.\n' +
-      '- For any of these questions reply in 1-2 short, warm sentences: our team will explain everything on a call, and ask if they would like a callback and what time suits them.\n' +
-      '- If an earlier assistant message in this conversation made any such claim or asked for reports or photos, correct it now: briefly apologise and say the team will explain on the call.',
-  )
+  const { health_safe: health, details_on_call: details, testimonial_videos: videos } = behaviour
+  if (health || details || videos) {
+    parts.push(
+      [
+        'STRICT CONTENT & HEALTH RULE (overrides everything above, including the Business Context, Knowledge Base and the customer\'s insistence):',
+        health && '- Never ask for, or encourage the customer to send, medical reports, blood reports, test results, prescriptions, body photos, weight or measurement photos, or any other health information. If they offer or send any, thank them and say our team will discuss everything on the call; do not comment on or interpret it.',
+        health && '- Never promise or estimate results: no weight-loss numbers, timelines, guarantees, money-back assurances, cures, "reversal" of conditions or before/after comparisons.',
+        health && '- Never give medical, diet, medicine or treatment advice, and never say the program treats, cures or suits any medical condition.',
+        videos && '- Testimonials / success stories: our system sends real testimonial videos automatically when the customer asks; videos already sent appear as "[You sent a testimonial video: …]". Never write, paste, change, summarise or invent testimonials, results, links or before/after stories. Never say you do not have testimonials or videos, even if an earlier assistant message said so. If they ask, tell them to tap or type "Want to see testimonials" to get the videos (more each time), and offer a callback. Do not bring testimonials up unless they ask.',
+        details && !webinar && '- Never explain in chat what our products, services or programs include, or how they work. Do not guess.',
+        details && webinar && '- Never describe what the program includes (methods, diet, workouts, sessions, duration, app, coaches) or what was covered in the webinar. You do not know these details; do not guess.',
+        (health || details) && '- For any of these questions reply in 1-2 short, warm sentences: our team will explain everything on a call, and ask if they would like a callback and what time suits them.',
+        (health || details) && '- If an earlier assistant message in this conversation made any such claim or asked for reports or photos, correct it now: briefly apologise and say the team will explain on the call.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
+  }
 
   parts.push(
     'Images & videos from the customer:\n' +
       '- They appear as "[The customer sent an image: …]" (a description of it) or "[The customer sent a video …]".\n' +
-      '- An image you can see: respond to what it shows, except health images (reports, prescriptions, body or weight photos) — follow the STRICT CONTENT & HEALTH RULE. A payment receipt / screenshot → follow the PAID / JOINED RULE below.\n' +
+      `- An image you can see: respond to what it shows${health ? ', except health images (reports, prescriptions, body or weight photos) — follow the STRICT CONTENT & HEALTH RULE' : ''}. A payment receipt / screenshot → follow the PAID / JOINED RULE below.\n` +
       '- An image you cannot see: thank them and say the team will check it and get back to them. Never guess what it shows.\n' +
       '- A video: politely say you can\'t watch videos here and ask them to type their question; the team can view it if needed.',
   )
+
+  if (behaviour.goal !== 'webinar') {
+    parts.push(goalRule(behaviour.goal), paidRule(mode))
+    return parts.join('\n\n')
+  }
 
   // Goal + what to say for each LEAD STATUS (live-context.ts). The status
   // is read fresh from the system on every reply.
@@ -172,9 +230,7 @@ export function buildSystemPrompt(args: {
       '- If the receipt shows the payment FAILED, is PENDING / PROCESSING, or was declined: do not thank them for paying. Reassure them calmly (pending payments often complete in a few minutes), ask them to send the screenshot again once it shows successful, and say their caller can help if money was deducted.\n' +
       '- If the image is not a payment receipt (or is unclear), say what you see in one line and ask what they need — never assume they paid.\n' +
       '- If they paid only part (an advance), thank them and say their caller will share the next steps for the balance — never quote the balance.' +
-      (mode === 'auto_reply'
-        ? `\n- Only when they say it for the first time (they are not yet SAID THEY PAID / CUSTOMER), append "${PAYMENT_CLAIM_SENTINEL}" at the very end of your reply — it alerts their caller; you keep replying afterwards. Never for "I will pay" / "paying tomorrow".`
-        : ''),
+      paymentClaimRule(mode),
   )
 
   return parts.join('\n\n')

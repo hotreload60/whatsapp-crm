@@ -80,7 +80,7 @@ async function openCallback(
   return { data: data as unknown as { status: string; priority: string; requested_at: string; scheduled_for?: string | null } | null };
 }
 
-async function leadSection(db: SupabaseClient, accountId: string, contactId: string, now: Date): Promise<string | null> {
+async function leadSection(db: SupabaseClient, accountId: string, contactId: string, now: Date, webinar: boolean): Promise<string | null> {
   const [{ data: contact }, { data: tagRows }, { data: runs }, { data: cb }] = await Promise.all([
     db.from('contacts').select('name, phone, created_at, assigned_caller_id').eq('id', contactId).eq('account_id', accountId).maybeSingle(),
     db.from('contact_tags').select('tags(name)').eq('contact_id', contactId),
@@ -115,7 +115,8 @@ async function leadSection(db: SupabaseClient, accountId: string, contactId: str
     const when = start.getTime() > now.getTime() ? 'upcoming' : 'already took place';
     lines.push(`- Their booked webinar session: ${fmtDateTime(start)} (${when})${s.link && !placeholder(s.link) ? ` — join link: ${s.link}` : ''}`);
   }
-  if (run?.current_node_id) {
+  // Step names of the webinar journey; they mean nothing elsewhere.
+  if (webinar && run?.current_node_id) {
     const hint = STAGE_HINTS.find(([re]) => re.test(String(run.current_node_id)))?.[1];
     if (hint) lines.push(`- Where they are: ${hint}`);
   }
@@ -135,12 +136,13 @@ async function leadSection(db: SupabaseClient, accountId: string, contactId: str
   ]);
   let status: string;
   if (has('unsubscribe')) status = 'OPTED OUT — they asked us not to message them; answer only what they ask, never promote.';
-  else if (has('paid') || (fullyPaid ?? 0) > 0) status = 'CUSTOMER — paid in full, enrolled in the program.';
+  else if (has('paid') || (fullyPaid ?? 0) > 0) status = webinar ? 'CUSTOMER — paid in full, enrolled in the program.' : 'CUSTOMER — paid in full.';
   else if (has('customer')) status = 'CUSTOMER — paid an advance; the remaining balance is handled by their caller.';
   else if (has('payment_screenshot')) status = 'SAID THEY PAID — sent a payment screenshot; the team is verifying it (not confirmed yet).';
   else if ((claimed ?? 0) > 0) status = 'SAID THEY PAID — the team is verifying the payment (not confirmed yet).';
   else if (has('manually_closed')) status = 'CLOSED — said they are not proceeding (can still come back).';
   else if (has('closed_lost')) status = 'LOST — went quiet through all follow-ups (can still come back).';
+  else if (!webinar) status = 'ACTIVE LEAD.';
   else if (run) status = 'ACTIVE LEAD — in the webinar journey (see "Where they are").';
   else status = 'NOT IN THE JOURNEY — no active webinar booking.';
   lines.unshift(`- LEAD STATUS: ${status}`);
@@ -153,8 +155,11 @@ async function leadSection(db: SupabaseClient, accountId: string, contactId: str
   return `About this customer (live from the system):\n${lines.join('\n')}`;
 }
 
-/** The live-facts block for the AI system prompt (empty string if nothing to add). */
-export async function buildLiveContext(db: SupabaseClient, accountId: string, contactId: string | null, now = new Date()): Promise<string> {
+/**
+ * The live-facts block for the AI system prompt (empty string if nothing to add).
+ * `webinar`: the workspace follows the webinar playbook (behaviour.goal).
+ */
+export async function buildLiveContext(db: SupabaseClient, accountId: string, contactId: string | null, webinar = true, now = new Date()): Promise<string> {
   const parts = [`Current date and time: ${fmtDateTime(now)}`];
   try {
     const vars = await journeyVars(db, accountId);
@@ -163,10 +168,10 @@ export async function buildLiveContext(db: SupabaseClient, accountId: string, co
     if (sched) parts.push(sched);
     const links: string[] = [];
     if (mainLink) links.push(`- Main webinar join link: ${mainLink}`);
-    if (vars.payment_link) links.push(`- Payment link (to join the program): ${vars.payment_link}`);
+    if (vars.payment_link) links.push(`- Payment link${webinar ? ' (to join the program)' : ''}: ${vars.payment_link}`);
     if (links.length) parts.push(`Official links:\n${links.join('\n')}`);
     if (contactId) {
-      const lead = await leadSection(db, accountId, contactId, now).catch(() => null);
+      const lead = await leadSection(db, accountId, contactId, now, webinar).catch(() => null);
       if (lead) parts.push(lead);
     }
   } catch (err) {

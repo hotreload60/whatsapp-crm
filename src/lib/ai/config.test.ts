@@ -6,7 +6,8 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
   decrypt: (v: string) => `plain:${v}`,
 }))
 
-import { loadAiConfig } from './config'
+import { loadAiBehaviour, loadAiConfig } from './config'
+import { OPEN_BEHAVIOUR, WEBINAR_BEHAVIOUR } from './behaviour'
 
 function dbReturning(row: Record<string, unknown> | null): SupabaseClient {
   const chain = {
@@ -49,5 +50,28 @@ describe('loadAiConfig requireActive', () => {
     expect(
       await loadAiConfig(dbReturning(null), 'acct', { requireActive: false }),
     ).toBeNull()
+  })
+})
+
+describe('behaviour (migration 128)', () => {
+  const load = (row: Record<string, unknown>) => loadAiConfig(dbReturning({ ...ROW, ...row }), 'acct', { requireActive: false })
+  it('keeps the old strict rules until the column exists', async () => {
+    expect((await load({}))!.behaviour).toEqual(WEBINAR_BEHAVIOUR)
+  })
+  it('is the normal agent for a workspace that set nothing', async () => {
+    expect((await load({ behaviour: {} }))!.behaviour).toEqual(OPEN_BEHAVIOUR)
+  })
+  it('reads the config without the column when the database lacks it', async () => {
+    const asked: string[] = []
+    const chain = {
+      from: () => chain,
+      select: (c: string) => (asked.push(c), chain),
+      eq: () => chain,
+      maybeSingle: async () =>
+        asked.at(-1)!.includes('behaviour') ? { data: null, error: { message: 'column ai_configs.behaviour does not exist' } } : { data: ROW, error: null },
+    }
+    const db = chain as unknown as SupabaseClient
+    expect((await loadAiConfig(db, 'acct', { requireActive: false }))!.behaviour!.prices_on_call).toBe(true)
+    expect((await loadAiBehaviour(db, 'acct'))!.testimonial_videos).toBe(true)
   })
 })

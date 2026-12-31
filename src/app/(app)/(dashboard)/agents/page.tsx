@@ -123,10 +123,15 @@ export default function AgentsPage() {
 
           {!callerOnly && (
           <TabsContent value="setup" className="mt-4">
-            {canViewUsage && <ModelStatusCard />}
-            <AiConfig />
-            <BackupModelCard />
-            {hasFeature('window_keepalive') && <WindowKeepaliveCard />}
+            <AiConfig
+              connection={
+                <>
+                  <BackupModelCard />
+                  {canViewUsage && <ModelStatusCard />}
+                </>
+              }
+              replies={hasFeature('window_keepalive') && <WindowKeepaliveCard />}
+            />
           </TabsContent>
           )}
 

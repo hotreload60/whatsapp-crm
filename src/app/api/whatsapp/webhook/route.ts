@@ -21,6 +21,7 @@ import {
 import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
+import { loadAiBehaviour } from '@/lib/ai/config'
 import { dispatchInboundToAiReply, showTypingIndicator } from '@/lib/ai/auto-reply'
 import { clearNotOnWhatsApp } from '@/lib/contacts/not-on-whatsapp'
 import { recordButtonClick, requestCallbackFromTap } from '@/lib/whatsapp/button-clicks'
@@ -1145,7 +1146,9 @@ async function processMessage(
   // time, never one already sent), then "Want to see more?" buttons.
   // No text testimonials, no AI (src/lib/contacts/testimonials.ts).
   let testimonialsSent = false
-  if (!skipAuto && !contentConsumed && !journeyHandled && (isTestimonialRequest(inboundText) || isMoreVideosRequest(inboundText))) {
+  if (!skipAuto && !contentConsumed && !journeyHandled && (isTestimonialRequest(inboundText) || isMoreVideosRequest(inboundText)) &&
+    // One client's own videos: only a workspace that switched them on (128).
+    (await loadAiBehaviour(supabaseAdmin(), accountId))?.testimonial_videos) {
     testimonialsSent = await timed('testimonials', async () => {
       try {
         const { data: sentRows } = await supabaseAdmin()

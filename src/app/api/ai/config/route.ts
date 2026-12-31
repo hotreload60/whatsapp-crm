@@ -12,6 +12,8 @@ import { AiError, type AiProvider } from '@/lib/ai/types'
 import { AI_PROVIDERS, isAiProvider } from '@/lib/ai/providers/registry'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { loadAiBehaviour } from '@/lib/ai/config'
+import { isBehaviourMissing, parseBehaviour } from '@/lib/ai/behaviour'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -31,15 +33,20 @@ export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
 
-    const { data, error } = await supabase
-      .from('ai_configs')
-      // `api_key` is selected only to derive `has_key` — it is stripped
-      // out below and never returned to the client.
-      .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
-      )
-      .eq('account_id', accountId)
-      .maybeSingle()
+    // `api_key` is selected only to derive `has_key` — it is stripped
+    // out below and never returned to the client.
+    const COLUMNS =
+      'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key'
+    const load = (columns: string) =>
+      supabase
+        .from('ai_configs')
+        .select(columns)
+        .eq('account_id', accountId)
+        .maybeSingle<Record<string, unknown>>()
+    let { data, error } = await load(`${COLUMNS}, behaviour`)
+    // Before migration 128: no behaviour to show or edit yet.
+    const behaviourReady = !isBehaviourMissing(error)
+    if (!behaviourReady) ({ data, error } = await load(COLUMNS))
 
     if (error) {
       console.error('[ai/config GET] fetch error:', error)
@@ -49,7 +56,7 @@ export async function GET() {
       )
     }
 
-    if (!data) return NextResponse.json({ configured: false })
+    if (!data) return NextResponse.json({ configured: false, behaviour_ready: behaviourReady })
     // The keys are selected only to derive the has_* flags; neither is
     // returned to the client.
     const { api_key, embeddings_api_key, ...safe } = data
@@ -58,6 +65,8 @@ export async function GET() {
       has_key: !!api_key,
       has_embeddings_key: !!embeddings_api_key,
       ...safe,
+      behaviour_ready: behaviourReady,
+      behaviour: behaviourReady ? parseBehaviour(safe.behaviour) : null,
     })
   } catch (err) {
     return toErrorResponse(err)
@@ -236,6 +245,13 @@ export async function POST(request: Request) {
     // Only touch the handoff target when the form actually sent the field,
     // so a partial save (e.g. flipping a toggle) doesn't wipe it.
     if (handoffProvided) shared.handoff_agent_id = handoffAgentId
+    // Goal, restrictions and style (128); absent = left as it is.
+    if (body.behaviour && typeof body.behaviour === 'object') {
+      const stored = await loadAiBehaviour(supabase, accountId)
+      if (existing && !stored) return NextResponse.json({ error: t('ai.saveConfigFailed') }, { status: 500 })
+      // The built-in testimonial videos belong to one client: never set from here.
+      shared.behaviour = { ...parseBehaviour(body.behaviour), testimonial_videos: stored?.testimonial_videos ?? false }
+    }
     if (rawEmbeddingsKey) {
       shared.embeddings_api_key = encrypt(rawEmbeddingsKey)
     } else if (clearEmbeddingsKey) {

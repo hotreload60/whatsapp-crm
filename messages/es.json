@@ -2316,7 +2316,6 @@
     },
     "aiConfig": {
       "title": "Configuración del agente",
-      "description": "Usa tu propia clave de OpenAI o Anthropic. Flowza llama al proveedor directamente con tu clave: sin cargos de IA por usuario, y tus datos siguen siendo tuyos. Esto impulsa las respuestas redactadas con IA en la bandeja de entrada, el bot de respuesta automática y el Playground.",
       "adminOnlyConfig": "Solo los administradores y propietarios pueden cambiar la configuración de IA.",
       "loadFailed": "Error al cargar la configuración de IA",
       "providerAndKey": "Proveedor y clave",
@@ -2332,7 +2331,6 @@
       "optionalSemanticSearch": "(opcional: habilita la búsqueda semántica en la base de conocimiento)",
       "embeddingsHint": "Una clave de OpenAI que se usa solo para generar embeddings de tu base de conocimiento (text-embedding-3-small){sameKeyText}. Déjala en blanco para usar búsqueda por palabras clave. Bórrala para desactivar la búsqueda semántica.",
       "sameKeyText": ": puede ser la misma clave de arriba",
-      "behaviour": "Comportamiento",
       "behaviourDesc": "Cuéntale al asistente sobre tu negocio: productos, tono, qué puede y qué no puede prometer. Este contexto alimenta tanto los borradores como las respuestas automáticas.",
       "businessContext": "Contexto del negocio e instrucciones",
       "promptPlaceholder": "p. ej. Somos Acme, una tienda de equipos para café. Sé cálido y conciso. Nunca des precios ni fechas de entrega; deriva a una persona para eso.",
@@ -2358,7 +2356,101 @@
       "providerOpenAiCompatible": "API compatible con OpenAI",
       "baseUrl": "URL base",
       "baseUrlHint": "URL base de la API compatible con OpenAI, por ejemplo https://api.groq.com/openai/v1. /chat/completions se añade automáticamente, salvo que incluyas esa ruta.",
-      "missingBaseUrl": "Introduce la URL base de la API compatible con OpenAI."
+      "missingBaseUrl": "Introduce la URL base de la API compatible con OpenAI.",
+      "removeTitle": "¿Eliminar el agente de IA?",
+      "removeDesc": "La IA deja de responder y se borran su clave, instrucciones y comportamiento. La base de conocimiento se conserva.",
+      "status": {
+        "live": "Respondiendo a clientes en WhatsApp",
+        "drafts": "Escribe borradores en la bandeja; no responde por sí solo",
+        "off": "No responde a clientes"
+      },
+      "statusOn": "Activo",
+      "statusOff": "Apagado",
+      "section": {
+        "behaviour": "Comportamiento",
+        "knowledge": "Conocimiento",
+        "replies": "Respuestas",
+        "connection": "Conexión"
+      },
+      "behaviourNotReady": "Estas opciones necesitan una breve actualización de la base de datos (migración 128). Hasta entonces el agente funciona como antes.",
+      "unsaved": "Tienes cambios sin guardar",
+      "connectFirst": "Añade tu clave de IA para empezar"
+    },
+    "aiBehaviour": {
+      "goalTitle": "¿Qué debe hacer tu agente?",
+      "goalDesc": "Se aplica solo a este espacio de trabajo.",
+      "quickStart": "Inicio rápido:",
+      "preset": {
+        "open": "Responder todo",
+        "sell": "Vender en el chat",
+        "call": "Todo por llamada"
+      },
+      "goal": {
+        "help": "Responder preguntas",
+        "sell": "Ayudar a comprar",
+        "call": "Agendar una llamada",
+        "webinar": "Llenar un webinar"
+      },
+      "goalHint": {
+        "help": "Responde por completo en el chat y no insiste en una llamada.",
+        "sell": "Responde y luego guía al cliente a pedir o reservar.",
+        "call": "Responde y luego ofrece una llamada de tu equipo.",
+        "webinar": "Invita a tu webinar y luego a una llamada. Para recorridos con webinar."
+      },
+      "rulesTitle": "¿Qué no debe decir en el chat?",
+      "rulesDesc": "Todo apagado: el agente responde con los datos de tu negocio, precios incluidos.",
+      "rule": {
+        "prices_on_call": "Precios solo por llamada",
+        "details_on_call": "Detalles de productos y servicios solo por llamada",
+        "health_safe": "Respuestas seguras sobre salud"
+      },
+      "ruleOn": {
+        "prices_on_call": "Nunca da precios, ofertas ni condiciones de pago; ofrece una llamada.",
+        "details_on_call": "No explica qué incluye; ofrece una llamada.",
+        "health_safe": "Sin consejos médicos ni resultados prometidos; nunca pide informes ni fotos del cuerpo."
+      },
+      "ruleOff": {
+        "prices_on_call": "Comparte los precios tal como están en los datos de tu negocio.",
+        "details_on_call": "Explica tus productos y servicios en el chat.",
+        "health_safe": "Actívalo para negocios de salud, fitness o medicina."
+      },
+      "callTopics": "Otros temas para tratar por llamada",
+      "callTopicsPlaceholder": "p. ej. pedidos grandes, alianzas, reembolsos",
+      "styleTitle": "¿Cómo debe hablar?",
+      "styleDesc": "Elige el estilo que gusta a tus clientes.",
+      "agentName": "Nombre del agente",
+      "agentNamePlaceholder": "p. ej. Asha",
+      "tone": "Tono",
+      "toneName": {
+        "warm": "Cálido",
+        "professional": "Profesional",
+        "playful": "Divertido"
+      },
+      "language": "Idioma",
+      "languageName": {
+        "auto": "Inglés o hinglish",
+        "customer": "El del cliente",
+        "english": "Solo inglés",
+        "hinglish": "Solo hinglish"
+      },
+      "length": "Longitud",
+      "lengthName": {
+        "short": "Corta",
+        "medium": "Media",
+        "detailed": "Detallada"
+      },
+      "emojis": "Emojis",
+      "emojiName": {
+        "few": "Pocos",
+        "none": "Ninguno",
+        "many": "Muchos"
+      },
+      "ownTitle": "Tus propias reglas",
+      "ownDesc": "Una regla por línea. Pruébalas en el Playground después de guardar.",
+      "always": "Siempre",
+      "never": "Nunca",
+      "alwaysPlaceholder": "Mencionar el envío gratis desde ₹500\nPreguntar la zona de entrega",
+      "neverPlaceholder": "Hablar de otras marcas\nPrometer entrega el mismo día"
     },
     "aiKnowledge": {
       "loadFailed": "Error al cargar la base de conocimiento",
