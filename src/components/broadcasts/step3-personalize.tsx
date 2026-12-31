@@ -12,17 +12,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ArrowLeft, ArrowRight, Eye, ImageIcon, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Eye, FilePlus2, ImageIcon, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { MediaUploadButton } from '@/components/media-upload-button';
+import { TemplatePreview } from '@/components/settings/template-preview';
+import {
+  CONTACT_FIELDS,
+  cleanTemplateValue,
+  draftFromMessage,
+  fieldsInText,
+  losesLineBreaks,
+  resolveMapping,
+  storeTemplateDraft,
+  unknownFields,
+  type VariableMapping,
+} from '@/lib/broadcast-text';
+import { TEMPLATE_LIMITS } from '@/lib/whatsapp/template-validators';
+import { MessageTextEditor } from './message-text-editor';
 import { extractTemplateVariables } from '@/lib/whatsapp/template-validators';
 
-type VariableType = 'static' | 'field' | 'custom_field';
-
-interface VariableMapping {
-  type: VariableType;
-  value: string;
-}
+type VariableType = VariableMapping['type'];
 
 interface Step3Props {
   template: MessageTemplate;
@@ -51,12 +60,6 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
-const contactFields = [
-  { value: 'name', labelKey: 'name' },
-  { value: 'phone', labelKey: 'phone' },
-  { value: 'email', labelKey: 'email' },
-];
-
 const SAMPLE_CONTACT: Contact = {
   id: 'sample',
   user_id: '',
@@ -68,6 +71,8 @@ const SAMPLE_CONTACT: Contact = {
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
 };
+
+const TYPE_LABEL = { static: 'typeStatic', field: 'typeContact', custom_field: 'typeCustom' } as const;
 
 export interface PlaceholderInfo {
   key: string;
@@ -91,14 +96,12 @@ export function Step3Personalize({
   const [uploading, setUploading] = useState(false);
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
   const [loadingFields, setLoadingFields] = useState(true);
-  const [firstContact, setFirstContact] = useState<Contact | null>(null);
-  const [firstContactCustomValues, setFirstContactCustomValues] = useState<
-    Map<string, string>
-  >(new Map());
+  const [people, setPeople] = useState<{ contact: Contact; custom: Map<string, string> }[]>([]);
+  const [shown, setShown] = useState(0);
   const [loadingPreview, setLoadingPreview] = useState(true);
 
-  // Load user's custom fields + a representative contact for the
-  // live preview. Fall back to sample data if no contacts exist yet.
+  // Load user's custom fields + the latest contacts to look through in
+  // the live preview. Fall back to sample data if no contacts exist yet.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -109,30 +112,24 @@ export function Step3Personalize({
           .from('contacts')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+          .limit(10),
       ]);
       if (cancelled) return;
 
       setCustomFields(fieldsRes.data ?? []);
       setLoadingFields(false);
 
-      const contact = contactRes.data ?? null;
-      setFirstContact(contact);
-
-      if (contact) {
-        const { data: customVals } = await supabase
+      const contacts = (contactRes.data ?? []) as Contact[];
+      const values = new Map(contacts.map((c) => [c.id, new Map<string, string>()]));
+      if (contacts.length) {
+        const { data } = await supabase
           .from('contact_custom_values')
-          .select('custom_field_id, value')
-          .eq('contact_id', contact.id);
-        if (!cancelled) {
-          const map = new Map<string, string>();
-          for (const row of customVals ?? []) {
-            map.set(row.custom_field_id, row.value ?? '');
-          }
-          setFirstContactCustomValues(map);
-        }
+          .select('contact_id, custom_field_id, value')
+          .in('contact_id', contacts.map((c) => c.id));
+        if (cancelled) return;
+        for (const row of data ?? []) values.get(row.contact_id)?.set(row.custom_field_id, row.value ?? '');
       }
+      setPeople(contacts.map((contact) => ({ contact, custom: values.get(contact.id)! })));
       setLoadingPreview(false);
     })();
     return () => {
@@ -252,92 +249,54 @@ export function Step3Personalize({
     return missing;
   }, [placeholderInfos, variables]);
 
-  function updateVariable(key: string, patch: Partial<VariableMapping>) {
-    const current = variables[key] ?? { type: 'static' as VariableType, value: '' };
-    onUpdate({
-      ...variables,
-      [key]: { ...current, ...patch },
-    });
+  function sourceLabel(m: VariableMapping) {
+    if (m.type === 'field') {
+      const field = CONTACT_FIELDS.find((f) => f === m.value);
+      return field ? t(`personalize.fieldMap.${field}`) : t('personalize.selectContactField');
+    }
+    const chosen = customFields.find((f) => f.id === m.value);
+    if (chosen) return chosen.field_name;
+    if (loadingFields) return t('personalize.loadingFields');
+    return customFields.length ? t('personalize.selectCustomField') : t('personalize.noCustomFields');
   }
 
-  const resolveMappingValue = (mapping?: VariableMapping) => {
-    if (!mapping || !mapping.value) return null;
-    const contact = firstContact ?? {
-      ...SAMPLE_CONTACT,
-      name: t('personalize.sampleName'),
-      company: t('personalize.sampleCompany'),
-    };
-    const customValues = firstContact
-      ? firstContactCustomValues
-      : new Map<string, string>();
+  const unknown = placeholderInfos.flatMap((item) => unknownFields(variables[item.key]));
 
-    if (mapping.type === 'static') {
-      return mapping.value;
-    }
-    if (mapping.type === 'field') {
-      const fieldMap: Record<string, string | undefined> = {
-        name: contact.name,
-        phone: contact.phone,
-        email: contact.email,
-        company: contact.company,
-      };
-      return fieldMap[mapping.value] ?? null;
-    }
-    if (mapping.type === 'custom_field') {
-      return customValues.get(mapping.value) ?? null;
-    }
-    return null;
+  function updateVariable(key: string, mapping: VariableMapping) {
+    onUpdate({ ...variables, [key]: mapping });
+  }
+
+  const person = people[shown] ?? {
+    contact: { ...SAMPLE_CONTACT, name: t('personalize.sampleName'), company: t('personalize.sampleCompany') },
+    custom: new Map<string, string>(),
   };
 
-  const substituteTopBody = (rawText: string) => {
-    if (!rawText) return '';
-    let text = rawText;
-    const matches = rawText.matchAll(/\{\{(\d+)\}\}/g);
-    for (const m of matches) {
-      const num = Number(m[1]);
-      const placeholder = `{{${num}}}`;
-      const mapping = variables[`body_${num}`] ?? variables[`${num}`];
-      const val = resolveMappingValue(mapping);
-      if (val !== null) {
-        text = text.replaceAll(placeholder, val);
-      }
-    }
-    return text;
-  };
+  /** The text as this contact receives it; a placeholder with no source yet stays visible. */
+  const substitute = (raw: string, keysFor: (key: string) => string[]) =>
+    raw.replace(/\{\{([A-Za-z0-9_]+)\}\}/g, (whole, key: string) => {
+      const mapping = keysFor(key).map((k) => variables[k]).find(Boolean);
+      return mapping?.value?.trim() ? cleanTemplateValue(resolveMapping(mapping, person.contact, person.custom)) : whole;
+    });
+  const substituteCard = (raw: string, card: number) =>
+    substitute(raw, (k) => [`card_${card}_body_${k}`, `card_${card}_${k}`, k]);
 
-  const substituteCardBody = (rawText: string, cardIdx: number) => {
-    if (!rawText) return '';
-    let text = rawText;
-    const matches = rawText.matchAll(/\{\{(\d+)\}\}/g);
-    for (const m of matches) {
-      const num = Number(m[1]);
-      const placeholder = `{{${num}}}`;
-      const mapping =
-        variables[`card_${cardIdx}_body_${num}`] ??
-        variables[`card_${cardIdx}_${num}`] ??
-        variables[`${num}`];
-      const val = resolveMappingValue(mapping);
-      if (val !== null) {
-        text = text.replaceAll(placeholder, val);
-      }
-    }
-    return text;
-  };
+  const previewText = substitute(template.body_text ?? '', (k) => [`body_${k}`, k]);
+  const previewLabel = person.contact.name || person.contact.phone;
+  const isCarousel = template.template_type === 'carousel' || Boolean(template.carousel?.length);
 
-  const previewText = useMemo(() => {
-    return substituteTopBody(template.body_text);
-  }, [
-    template.body_text,
-    variables,
-    placeholderInfos,
-    firstContact,
-    firstContactCustomValues,
-    t,
-  ]);
+  // WhatsApp refuses a message with an empty value.
+  const emptyHere = placeholderInfos
+    .filter((item) => variables[item.key]?.value?.trim() && !resolveMapping(variables[item.key], person.contact, person.custom).trim())
+    .map((item) => item.label);
+  const breaksLost = placeholderInfos.some((item) => {
+    const m = variables[item.key];
+    return m?.type === 'static' && losesLineBreaks(m.value);
+  });
 
-  const previewLabel = firstContact
-    ? firstContact.name || firstContact.phone
-    : t('personalize.previewSample');
+  function openAsTemplate() {
+    storeTemplateDraft(draftFromMessage(template, variables, headerMediaUrl, customFields));
+    window.open('/settings?tab=templates', '_blank');
+  }
 
   return (
     <div className="space-y-6">
@@ -404,7 +363,7 @@ export function Step3Personalize({
       ) : placeholderInfos.length === 0 ? null : (
         <div className="space-y-4">
           {placeholderInfos.map((item) => {
-            const mapping = variables[item.key] ?? { type: 'static', value: '' };
+            const mapping: VariableMapping = variables[item.key] ?? { type: 'static', value: '' };
 
             return (
               <div
@@ -424,86 +383,79 @@ export function Step3Personalize({
                     </label>
                     <Select
                       value={mapping.type}
-                      onValueChange={(val) =>
-                        updateVariable(item.key, {
-                          type: val as VariableType,
-                          value: '',
-                        })
-                      }
+                      onValueChange={(val) => val && updateVariable(item.key, { type: val as VariableType, value: '' })}
                     >
                       <SelectTrigger className="w-full border-border bg-muted text-foreground">
-                        <SelectValue />
+                        <SelectValue>{t(`personalize.${TYPE_LABEL[mapping.type]}`)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent className="border-border bg-popover">
-                        <SelectItem value="static">{t('personalize.typeStatic')}</SelectItem>
-                        <SelectItem value="field">{t('personalize.typeContact')}</SelectItem>
-                        <SelectItem value="custom_field">
-                          {t('personalize.typeCustom')}
-                        </SelectItem>
+                        {(Object.keys(TYPE_LABEL) as VariableType[]).map((type) => (
+                          <SelectItem key={type} value={type}>{t(`personalize.${TYPE_LABEL[type]}`)}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
 
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                      {mapping.type === 'static' ? t('personalize.staticValue') : t('personalize.contactField')}
+                  {mapping.type !== 'static' && (
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                        {t('personalize.contactField')}
+                      </label>
+                      <Select
+                        value={mapping.value || ''}
+                        onValueChange={(val) => updateVariable(item.key, { ...mapping, value: val || '' })}
+                      >
+                        <SelectTrigger className="w-full border-border bg-muted text-foreground">
+                          <SelectValue>{sourceLabel(mapping)}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent className="border-border bg-popover">
+                          {mapping.type === 'field'
+                            ? CONTACT_FIELDS.map((field) => (
+                                <SelectItem key={field} value={field}>{t(`personalize.fieldMap.${field}`)}</SelectItem>
+                              ))
+                            : customFields.map((f) => (
+                                <SelectItem key={f.id} value={f.id}>{f.field_name}</SelectItem>
+                              ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+
+                {mapping.type === 'static' ? (
+                  <div className="mt-3">
+                    <label htmlFor={`text-${item.key}`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                      {t('personalize.yourText')}
                     </label>
-                    {mapping.type === 'static' ? (
-                      <Input
-                        value={mapping.value}
-                        onChange={(e) =>
-                          updateVariable(item.key, { value: e.target.value })
-                        }
-                        placeholder={t('personalize.enterValue')}
-                        className="border-border bg-muted text-foreground placeholder:text-muted-foreground"
-                      />
-                    ) : mapping.type === 'field' ? (
-                      <Select
-                        value={mapping.value || ''}
-                        onValueChange={(val) =>
-                          updateVariable(item.key, { value: val || '' })
-                        }
-                      >
-                        <SelectTrigger className="w-full border-border bg-muted text-foreground">
-                          <SelectValue placeholder={t('personalize.selectContactField')} />
-                        </SelectTrigger>
-                        <SelectContent className="border-border bg-popover">
-                          {contactFields.map((field) => (
-                            <SelectItem key={field.value} value={field.value}>
-                              {t(`personalize.fieldMap.${field.labelKey}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Select
-                        value={mapping.value || ''}
-                        onValueChange={(val) =>
-                          updateVariable(item.key, { value: val || '' })
-                        }
-                      >
-                        <SelectTrigger className="w-full border-border bg-muted text-foreground">
-                          <SelectValue
-                            placeholder={
-                              loadingFields
-                                ? t('personalize.loadingFields')
-                                : customFields.length === 0
-                                  ? t('personalize.noCustomFields')
-                                  : t('personalize.selectCustomField')
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent className="border-border bg-popover">
-                          {customFields.map((f) => (
-                            <SelectItem key={f.id} value={f.id}>
-                              {f.field_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <MessageTextEditor
+                      id={`text-${item.key}`}
+                      value={mapping.value}
+                      customFields={customFields}
+                      onChange={(value) => updateVariable(item.key, { type: 'static', value, fields: fieldsInText(value, customFields) })}
+                    />
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {t('personalize.fallbackHint', { example: '{{name|friend}}' })}
+                    </p>
+                    {unknownFields(mapping).length > 0 && (
+                      <p className="mt-1.5 text-xs font-medium text-destructive">
+                        {t('personalize.unknownDetail', { names: unknownFields(mapping).join(', ') })}
+                      </p>
                     )}
                   </div>
-                </div>
+                ) : (
+                  <div className="mt-3">
+                    <label htmlFor={`fallback-${item.key}`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                      {t('personalize.ifEmpty')}
+                    </label>
+                    <Input
+                      id={`fallback-${item.key}`}
+                      value={mapping.fallback ?? ''}
+                      onChange={(e) => updateVariable(item.key, { ...mapping, fallback: e.target.value })}
+                      placeholder={t('personalize.ifEmptyPlaceholder')}
+                      className="border-border bg-muted text-foreground placeholder:text-muted-foreground"
+                    />
+                  </div>
+                )}
               </div>
             );
           })}
@@ -516,18 +468,31 @@ export function Step3Personalize({
         <div className="mb-3 flex items-center gap-2">
           <Eye className="h-4 w-4 text-primary" />
           <p className="text-sm font-medium text-foreground">{t('personalize.preview')}</p>
-          <span className="text-xs text-muted-foreground">({previewLabel})</span>
           {loadingPreview && (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
           )}
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            {people.length > 1 && (
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t('personalize.previousContact')} onClick={() => setShown((shown + people.length - 1) % people.length)}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+            )}
+            <span className="max-w-40 truncate text-xs text-muted-foreground">{previewLabel}</span>
+            {people.length > 1 && (
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t('personalize.nextContact')} onClick={() => setShown((shown + 1) % people.length)}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
+        {isCarousel ? (
         <div className="rounded-lg bg-[#0e1a12] p-3 space-y-3">
           <div className="ml-auto max-w-[85%] rounded-lg bg-primary/30 px-3 py-2 shadow-sm">
             <p className="whitespace-pre-wrap text-sm text-primary">
               {previewText || 'Product catalog recommendation'}
             </p>
           </div>
-          {(template.template_type === 'carousel' || Boolean(template.carousel?.length)) && template.carousel && (
+          {template.carousel && (
             <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
               {template.carousel.map((card, idx) => (
                 <div key={idx} className="w-56 shrink-0 rounded-lg bg-[#18261c] border border-emerald-900/60 p-2.5 shadow-sm space-y-2 text-xs text-emerald-100">
@@ -539,13 +504,13 @@ export function Step3Personalize({
                     )}
                   </div>
                   <p className="text-xs text-emerald-100 line-clamp-2">
-                    {substituteCardBody(card.body_text || '', idx)}
+                    {substituteCard(card.body_text || '', idx)}
                   </p>
                   {card.buttons && card.buttons.length > 0 && (
                     <div className="space-y-1 pt-1 border-t border-emerald-900/50">
                       {card.buttons.map((b, bIdx) => (
                         <div key={bIdx} className="rounded bg-emerald-900/40 py-1 text-center text-[11px] font-medium text-emerald-300">
-                          {substituteCardBody(b.text, idx)}
+                          {substituteCard(b.text, idx)}
                         </div>
                       ))}
                     </div>
@@ -555,7 +520,43 @@ export function Step3Personalize({
             </div>
           )}
         </div>
+        ) : (
+          <TemplatePreview
+            headerFormat={template.header_type ?? 'none'}
+            headerText={template.header_content ?? ''}
+            headerSample=""
+            headerMediaUrl={headerMediaError ? '' : headerMediaUrl.trim()}
+            bodyText={previewText}
+            bodySamples={[]}
+            footerText={template.footer_text ?? ''}
+            buttons={template.buttons ?? []}
+          />
+        )}
+        <p className={`mt-2 text-xs ${previewText.length > TEMPLATE_LIMITS.bodyMaxLength ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+          {t('personalize.length', { count: previewText.length, max: TEMPLATE_LIMITS.bodyMaxLength })}
+        </p>
+        {emptyHere.length > 0 && (
+          <p className="mt-1 text-xs font-medium text-destructive">
+            {t('personalize.emptyForContact', { name: previewLabel, keys: emptyHere.join(', ') })}
+          </p>
+        )}
       </div>
+
+      {breaksLost && (
+        <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-foreground">{t('personalize.breaksTitle')}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              {t(isCarousel ? 'personalize.breaksBodyShort' : 'personalize.breaksBody')}
+            </p>
+          </div>
+          {!isCarousel && (
+            <Button type="button" variant="outline" onClick={openAsTemplate}>
+              <FilePlus2 className="h-4 w-4" /> {t('personalize.makeTemplate')}
+            </Button>
+          )}
+        </div>
+      )}
 
       {unmappedKeys.length > 0 && (
         <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
@@ -577,7 +578,7 @@ export function Step3Personalize({
         </Button>
         <Button
           onClick={onNext}
-          disabled={unmappedKeys.length > 0 || headerMediaError !== null || uploading}
+          disabled={unmappedKeys.length > 0 || headerMediaError !== null || uploading || unknown.length > 0}
           className="bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {t('next')}

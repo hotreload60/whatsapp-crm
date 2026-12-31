@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { TemplatePreview } from './template-preview';
 import { createClient } from '@/lib/supabase/client';
+import { takeTemplateDraft } from '@/lib/broadcast-text';
 import {
   uploadAccountMedia,
   MEDIA_MAX_BYTES_BY_KIND,
@@ -219,6 +220,13 @@ export function TemplateManager() {
     try {
       setLoading(true);
       setTemplates(await fetchAccountTemplates(supabase, acctId));
+      // A broadcast message sent here to become a template.
+      const draft = takeTemplateDraft();
+      if (draft) {
+        setEditingId(null);
+        setForm({ ...emptyForm, ...draft });
+        setDialogOpen(true);
+      }
     } catch (err) {
       console.error('Failed to fetch templates:', err);
       toast.error(t('toastLoadFailed'));

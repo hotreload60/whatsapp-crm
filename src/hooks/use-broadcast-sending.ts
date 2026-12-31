@@ -35,27 +35,18 @@ import {
   renewWizardDeliveryLease,
   type DeliveryLeaseResult,
 } from '@/lib/whatsapp/broadcast-delivery-lease';
+import { cleanTemplateValue, resolveMapping, type VariableMapping } from '@/lib/broadcast-text';
 import { fetchAllInChunks, fetchAllPages } from '@/lib/supabase/paged-query';
 import { BroadcastRecipient, Contact, MessageTemplate } from '@/types';
 import { getT } from '@/lib/i18n/translate';
+
+export type { VariableMapping };
 
 export type {
   AudienceConfig,
   CustomFieldFilter,
   CustomFieldOperator,
 } from '@/lib/broadcast-audience';
-
-/**
- * Variable mapping — each template placeholder (by key, usually "1",
- * "2", …) is resolved at send time. `field` maps to a built-in contact
- * field (name/phone/email/company); `custom_field` maps to a
- * contact_custom_values.value row keyed by the custom_fields.id stored
- * in `value`.
- */
-export type VariableMapping =
-  | { type: 'static'; value: string }
-  | { type: 'field'; value: string }
-  | { type: 'custom_field'; value: string };
 
 interface BroadcastPayload {
   name: string;
@@ -176,26 +167,13 @@ interface BroadcastApiResult {
 /** contactId → (customFieldId → value). */
 type CustomValueIndex = Map<string, Map<string, string>>;
 
+/** The value sent for one contact, with what WhatsApp refuses taken out. */
 export function resolveSingleVariable(
   v: VariableMapping | undefined,
   contact: Contact,
   customValues?: Map<string, string>,
 ): string {
-  if (!v || !v.value?.trim()) return '';
-  if (v.type === 'static') return v.value;
-  if (v.type === 'field') {
-    const fieldMap: Record<string, string | undefined> = {
-      name: contact.name,
-      phone: contact.phone,
-      email: contact.email,
-      company: contact.company,
-    };
-    return fieldMap[v.value] ?? '';
-  }
-  if (v.type === 'custom_field') {
-    return customValues?.get(v.value) ?? '';
-  }
-  return '';
+  return cleanTemplateValue(resolveMapping(v, contact, customValues));
 }
 
 export function resolveSendTimeParams(

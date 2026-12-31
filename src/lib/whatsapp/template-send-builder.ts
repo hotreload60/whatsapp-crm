@@ -34,6 +34,7 @@
  */
 
 import type { MessageTemplate, TemplateButton } from '@/types';
+import { cleanTemplateValue } from '@/lib/broadcast-text';
 import { normalizeMetaTemplate, type MetaTemplateComponent } from './template-normalize';
 
 export interface SendTimeCardParams {
@@ -173,9 +174,10 @@ function buildBodyComponent(
 
 /** A text parameter, carrying `parameter_name` for a NAMED variable. */
 function textParameter(key: string, text: string): MetaSendParameter {
+  const clean = cleanTemplateValue(text);
   return isNamedVariable(key)
-    ? { type: 'text', parameter_name: key, text }
-    : { type: 'text', text };
+    ? { type: 'text', parameter_name: key, text: clean }
+    : { type: 'text', text: clean };
 }
 
 function buttonNeedsSendParam(
@@ -340,7 +342,7 @@ export function buildSendComponents(
           }
           cardComponents.push({
             type: 'body',
-            parameters: values.map((val) => ({ type: 'text', text: String(val) })),
+            parameters: values.map((val) => ({ type: 'text', text: cleanTemplateValue(String(val)) })),
           });
         }
       }
