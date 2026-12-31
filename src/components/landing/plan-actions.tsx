@@ -1,7 +1,7 @@
 'use client';
 
-// Pricing card buttons: "Choose plan" opens WhatsApp with a purchase
-// message; "Pay via UPI" opens a small payment window — a button that
+// Pricing card buttons: "Choose plan" opens the demo form with the
+// plan filled in; "Pay via UPI" opens a small payment window — a button that
 // launches the phone's UPI apps (WhatsApp Pay, GPay, PhonePe…) with the
 // amount filled in, a QR code to scan from a computer, and a WhatsApp
 // "I've paid" message. The QR is drawn in the browser (no third party).
@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 
 import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
-import { PAYMENT, paidLink, purchaseLink, upiLink, type Plan } from './content';
+import { DEMO_HASH } from '@/lib/demo/request';
+import { PAYMENT, paidLink, upiLink, type Plan } from './content';
 
 export function PlanActions({ plan }: { plan: Plan }) {
   const [open, setOpen] = useState(false);
@@ -26,18 +27,16 @@ export function PlanActions({ plan }: { plan: Plan }) {
   return (
     <>
       <a
-        href={purchaseLink(plan)}
+        href={DEMO_HASH}
         data-cta={plan.cta}
         data-cta-location="pricing"
-        target="_blank"
-        rel="noopener noreferrer"
+        data-plan={plan.name}
         className={`mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-full px-4 text-center text-[15px] font-medium transition-colors ${
           plan.highlight
             ? 'bg-[#5fe0a5] text-[#07301f] hover:bg-[#86ebbd]'
             : 'bg-[#0f1a15] text-white hover:bg-[#0a6b4d]'
         }`}
       >
-        <WhatsAppIcon className="h-4 w-4" />
         {plan.cta}
       </a>
       {canPay && (
@@ -186,8 +185,6 @@ function PayDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         {/* Then tell us */}
         <a
           href={paidLink(plan)}
-          data-cta="Send the receipt"
-          data-cta-location="payment_window"
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-[#1d2b22] transition-colors hover:bg-white/10"

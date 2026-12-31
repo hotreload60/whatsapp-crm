@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { CONTACT, demoLink } from './content';
 import { LEGAL_PAGES, legalHref } from './legal-content';
 import { MobileMenu } from './mobile-menu';
+import { DEMO_HASH } from '@/lib/demo/request';
 import { FestivalStrip } from '@/components/festival/festival-strip';
 
 const NAV = [
@@ -39,10 +40,10 @@ export function SiteHeader() {
         </div>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <Link href="/login" className="hidden rounded-full px-4 py-2 text-[15px] text-[#3c4a43] transition-colors hover:bg-[#0f1a15]/5 hover:text-[#0f1a15] min-[420px]:block">Sign in</Link>
-          <a href={demoLink()} target="_blank" rel="noopener noreferrer" data-cta="Book a demo" data-cta-location="nav" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0f1a15] px-4 text-sm font-medium text-white transition-colors hover:bg-[#0a6b4d] sm:px-5">
+          <a href={DEMO_HASH} data-cta="Book a demo" data-cta-location="nav" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0f1a15] px-4 text-sm font-medium text-white transition-colors hover:bg-[#0a6b4d] sm:px-5">
             Book a demo <ArrowUpRight className="h-4 w-4" />
           </a>
-          <MobileMenu links={NAV} demoHref={demoLink()} />
+          <MobileMenu links={NAV} demoHref={DEMO_HASH} />
         </div>
       </nav>
     </header>
@@ -72,7 +73,7 @@ export function SiteFooter() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-[15px] leading-relaxed text-[#55615b]">The WhatsApp CRM that keeps chats, follow-ups, calls and payments together.</p>
-            <a href={demoLink()} target="_blank" rel="noopener noreferrer" data-cta="WhatsApp number" data-cta-location="footer" className="mt-4 inline-block py-1 text-[15px] font-medium text-[#07684a] underline decoration-[#07684a]/30 underline-offset-4 hover:decoration-[#07684a]">WhatsApp {CONTACT.phoneDisplay}</a>
+            <a href={demoLink()} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block py-1 text-[15px] font-medium text-[#07684a] underline decoration-[#07684a]/30 underline-offset-4 hover:decoration-[#07684a]">WhatsApp {CONTACT.phoneDisplay}</a>
           </div>
           {COLUMNS.map((c) => (
             <nav key={c.title} aria-label={c.title}>

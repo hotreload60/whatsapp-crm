@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { isSystemAdmin } from "@/lib/auth/admin";
+import { DemoRequests } from "@/components/admin/demo-requests";
 import { AdminStatsCards } from "@/components/admin/admin-stats-cards";
 import {
   AdminUsersTable,
@@ -121,6 +122,8 @@ export default function AdminPortalPage() {
 
       {/* Stats Cards */}
       <AdminStatsCards stats={stats} loading={loading} />
+
+      <DemoRequests />
 
       {/* All Users Directory Table */}
       <div className="flex flex-col gap-3">

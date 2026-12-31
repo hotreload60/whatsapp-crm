@@ -228,7 +228,9 @@ export type NotificationType =
   | 'message_failed'
   | 'window_closing'
   /** A lead / callback was given to you (caller management, 086). */
-  | 'callback_assigned';
+  | 'callback_assigned'
+  /** Someone filled in the website's demo form (system admin only, 127). */
+  | 'demo_request';
 
 export interface Notification {
   id: string;

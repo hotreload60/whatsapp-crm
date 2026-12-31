@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { CONTACT, PAYMENT, PLANS, paidLink, purchaseLink, upiLink } from './content';
+import { bookedLink, CONTACT, PAYMENT, PLANS, paidLink, upiLink } from './content';
 
 const plan = (name: string) => PLANS.find((p) => p.name === name)!;
 const text = (url: string) => new URL(url).searchParams.get('text');
 
 describe('pricing links', () => {
-  it('“Choose plan” opens the WhatsApp chat with the plan and price', () => {
-    const url = purchaseLink(plan('Growth'));
+  it('the message after booking a demo says who they are', () => {
+    const url = bookedLink({ name: 'Asha', business: 'Rao & Sons', plan: 'Growth' });
     expect(url.startsWith(`https://wa.me/${CONTACT.phone}?`)).toBe(true);
-    expect(text(url)).toBe(
-      'Hi Sujal, I want to subscribe to the Growth plan (₹1,999/month) of the WhatsApp CRM. Please share the payment details.'
-    );
-    expect(text(purchaseLink(plan('Enterprise')))).toContain('Enterprise plan');
+    expect(text(url)).toBe('Hi Sujal, I am Asha from Rao & Sons. I just booked a free demo of Flowza (Growth plan).');
   });
 
   it('UPI link has the UPI ID, exact amount, INR and a note', () => {

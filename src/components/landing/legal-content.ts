@@ -5,7 +5,7 @@
 
 import { CONTACT, MARKETING_MESSAGE_PRICE } from './content';
 
-export const LEGAL_UPDATED = '30 December 2026';
+export const LEGAL_UPDATED = '31 December 2026';
 
 export type Block = string | { list: string[] } | { table: { head: string[]; rows: string[][] } };
 export interface LegalSection {
@@ -61,7 +61,8 @@ export const LEGAL_PAGES: LegalPage[] = [
             ['Sales and service records', 'Callback requests, journeys, deals, payments the business records, and payment screenshots its customers send'],
             ['AI chats', 'Questions asked to the AI assistant, files added to them, and the answers'],
             ['Connections', 'WhatsApp access tokens and AI keys, stored encrypted'],
-            ['Website visits', 'On our public pages only: pages viewed, clicks on our WhatsApp buttons, and browser details, collected by Meta Pixel'],
+            ['Demo requests', 'The name, phone number, business name and preferred time you enter in our free demo form, and which button or ad you came from'],
+            ['Website visits', 'On our public pages only: pages viewed, whether a demo form was sent (not what you typed), and browser details, collected by Meta Pixel'],
             ['Technical data', 'Cookies needed to stay signed in, and server logs used to find faults and abuse'],
           ] } },
           'Flowza does not process card payments. Plans are paid by UPI through your own payment app, so we never see your card number, bank password or UPI PIN.',
@@ -74,8 +75,9 @@ export const LEGAL_PAGES: LegalPage[] = [
           { list: [
             'To provide the service: show chats, send the messages you ask for, run your journeys and keep your records.',
             'To keep it secure: check sign-ins, apply roles, and stop misuse.',
+            'To arrange the demo you asked for: we call or message you about it.',
             'To support you: answer questions, fix faults, and tell you about important changes.',
-            'To measure our own ads: see how many visitors from an ad open a WhatsApp chat with us.',
+            'To measure our own ads: see how many visitors from an ad ask for a demo.',
             'To meet legal duties, such as keeping payment records.',
           ] },
           'We do not sell personal data. We do not use your contacts to market our own services.',
@@ -96,7 +98,7 @@ export const LEGAL_PAGES: LegalPage[] = [
           'We share data only with the services needed to run Flowza, or when the law requires it:',
           { table: { head: ['Service', 'What it does'], rows: [
             ['Meta (WhatsApp Business Platform)', 'Delivers and receives WhatsApp messages'],
-            ['Meta (Meta Pixel)', 'Measures visits and WhatsApp button clicks on our public website, and may use them to show our ads. It is not loaded on the sign-in pages or inside the CRM, and never receives your contacts, chats or payments'],
+            ['Meta (Meta Pixel)', 'Measures visits and demo requests on our public website, and may use them to show our ads. It is not loaded on the sign-in pages or inside the CRM, and never receives what you type in the demo form, or your contacts, chats or payments'],
             ['Supabase', 'Database, file storage and sign-in'],
             ['Vercel', 'Runs the website and application'],
             ['Google Cloud', 'Runs scheduled work, such as timed broadcasts and journeys'],
@@ -112,6 +114,7 @@ export const LEGAL_PAGES: LegalPage[] = [
         body: [
           { list: [
             'Account, contact and conversation data: while the account is active, or until you delete it or ask us to.',
+            'Demo requests: while we are in touch with you about Flowza, or until you ask us to delete them.',
             'AI assistant chats: moved to an archive after 90 days without use, and deleted after 365 days.',
             'Sign-in sessions: at most 30 days, then you sign in again.',
             'Payment and tax records: as long as the law requires.',
@@ -350,7 +353,7 @@ export const LEGAL_PAGES: LegalPage[] = [
           ['Sign-in cookies', 'Keep you signed in and protect your session', 'Until you sign out, at most 30 days'],
           ['Session start cookie', 'Remembers when you signed in, so old sessions end', 'At most 30 days'],
           ['Bot check (Cloudflare)', 'May check that a sign-in comes from a person', 'Set by Cloudflare, for a short time'],
-          ['Meta Pixel (_fbp, _fbc)', 'On our public website only: tells Meta which visits and WhatsApp button clicks came from our ads. Meta may link them to your Facebook or Instagram account', 'Up to 90 days'],
+          ['Meta Pixel (_fbp, _fbc)', 'On our public website only: tells Meta which visits and demo requests came from our ads. Meta may link them to your Facebook or Instagram account', 'Up to 90 days'],
           ['Your settings (local storage)', 'Remember choices such as light or dark mode and notification sounds', 'Until you clear them'],
         ] } }],
       },

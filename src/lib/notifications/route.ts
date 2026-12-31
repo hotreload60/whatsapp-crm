@@ -11,6 +11,8 @@ export function notificationHref(n: Pick<Notification, "type" | "conversation_id
     case "health_alert":
     case "health_summary":
       return "/failed-messages";
+    case "demo_request":
+      return "/admin";
     default:
       return n.conversation_id ? `/inbox?c=${n.conversation_id}` : null;
   }

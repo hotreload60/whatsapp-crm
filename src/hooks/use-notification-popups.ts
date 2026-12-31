@@ -22,6 +22,7 @@ const URGENT = new Set<Notification["type"]>([
   "message_failed",
   "window_closing",
   "health_alert",
+  "demo_request",
 ]);
 const EMOJI: Partial<Record<Notification["type"], string>> = {
   callback_requested: "📞",
@@ -33,6 +34,7 @@ const EMOJI: Partial<Record<Notification["type"], string>> = {
   lead_returned: "💬",
   conversation_assigned: "👤",
   callback_assigned: "🧑‍💼",
+  demo_request: "📅",
 };
 
 /**
