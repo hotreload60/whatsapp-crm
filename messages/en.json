@@ -535,6 +535,7 @@
       "uploadFailed": "Upload failed."
     },
     "bubble": {
+      "broadcast": "Broadcast · {name}",
       "photo": "Photo",
       "video": "Video",
       "audio": "Audio",

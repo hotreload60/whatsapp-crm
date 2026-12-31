@@ -535,6 +535,7 @@
       "uploadFailed": "업로드에 실패했습니다."
     },
     "bubble": {
+      "broadcast": "브로드캐스트 · {name}",
       "photo": "사진",
       "video": "동영상",
       "audio": "오디오",

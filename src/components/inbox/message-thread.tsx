@@ -75,6 +75,7 @@ import {
   isTempMessage,
   newTempMessageId,
 } from "@/lib/inbox/optimistic-messages";
+import { withBroadcasts, type BroadcastMessage } from "@/lib/inbox/broadcast-messages";
 
 const MESSAGE_PAGE_SIZE = 200;
 
@@ -138,8 +139,8 @@ function formatDateSeparator(dateStr: string, t: ReturnType<typeof useTranslatio
   return format(date, "MMMM d, yyyy");
 }
 
-function groupMessagesByDate(messages: Message[]) {
-  const groups: { date: string; messages: Message[] }[] = [];
+function groupMessagesByDate(messages: (Message | BroadcastMessage)[]) {
+  const groups: { date: string; messages: (Message | BroadcastMessage)[] }[] = [];
   let currentDate = "";
 
   for (const msg of messages) {
@@ -210,9 +211,15 @@ export function MessageThread({
   const [profilesVersion, setProfilesVersion] = useState(0);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [sentTemplates, setSentTemplates] = useState<MessageTemplate[]>([]);
+  const [broadcasts, setBroadcasts] = useState<{ conversationId: string; messages: BroadcastMessage[] } | null>(null);
+  // The chat as shown: messages plus the broadcasts this customer got.
+  const shownMessages = useMemo<(Message | BroadcastMessage)[]>(() => {
+    if (!conversation || broadcasts?.conversationId !== conversation.id) return messages;
+    return withBroadcasts(messages, broadcasts.messages, olderPages?.conversationId === conversation.id && olderPages.hasOlder);
+  }, [messages, broadcasts, conversation, olderPages]);
   const sentTemplateNames = useMemo(
-    () => templateNamesInMessages(messages).join("\n"),
-    [messages],
+    () => templateNamesInMessages(shownMessages).join("\n"),
+    [shownMessages],
   );
   useEffect(() => {
     if (!sentTemplateNames) return;
@@ -437,6 +444,24 @@ export function MessageThread({
     }
   }, [conversationId, loadingOlder, messages, onOlderMessagesLoaded, t]);
 
+  // Broadcasts live on the Broadcasts page, not in `messages`. Best effort:
+  // the chat works without them.
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    (async () => {
+      const res = await fetch(`/api/conversations/${conversationId}/broadcasts`).catch(() => null);
+      const data = res?.ok ? ((await res.json().catch(() => null)) as { messages?: BroadcastMessage[] } | null) : null;
+      if (cancelled || !data?.messages) return;
+      const next = { conversationId, messages: data.messages };
+      // Unchanged: keep the old object, so a refresh does not move the scroll.
+      setBroadcasts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, resyncToken]);
+
   // Reactions fetch — pulls the current state from the DB. Kept separate
   // from the channel subscription below so a `resyncToken` bump just
   // refetches the rows without also tearing down and rebuilding the
@@ -578,7 +603,7 @@ export function MessageThread({
       return;
     }
     el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [shownMessages]);
 
   const handleSend = useCallback(
     async (text: string, replyToId?: string, opts?: { translate?: boolean }) => {
@@ -1000,7 +1025,7 @@ export function MessageThread({
   }
 
   const displayName = contact.name || contactHandle(contact);
-  const messageGroups = groupMessagesByDate(messages);
+  const messageGroups = groupMessagesByDate(shownMessages);
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1226,7 +1251,7 @@ export function MessageThread({
               {t("tryAgain")}
             </Button>
           </div>
-        ) : messages.length === 0 ? (
+        ) : shownMessages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
             <p className="text-xs text-muted-foreground">
@@ -1258,6 +1283,16 @@ export function MessageThread({
                 {/* Messages */}
                 <div className="space-y-2">
                   {group.messages.map((msg) => {
+                    // Not a stored message: it can't be replied to or reacted to.
+                    if ("broadcast" in msg) {
+                      return (
+                        <div key={msg.id} className="flex w-full justify-end">
+                          <div className="min-w-0 max-w-[75%]">
+                            <MessageBubble message={msg} template={matchMessageTemplate(msg, sentTemplates)} />
+                          </div>
+                        </div>
+                      );
+                    }
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
                       : null;
