@@ -194,6 +194,8 @@ export const RATE_LIMITS = {
   whatsappAdmin: { limit: 30, windowMs: 60_000 },
   whatsappHealth: { limit: 30, windowMs: 60_000 },
   whatsappMedia: { limit: 240, windowMs: 60_000 },
+  /** Website demo form (public, per IP): room for an office sharing one address. */
+  demoRequest: { limit: 10, windowMs: 10 * 60_000 },
   automationTrigger: { limit: 30, windowMs: 60_000 },
 } as const;
 

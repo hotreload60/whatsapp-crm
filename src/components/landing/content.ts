@@ -146,12 +146,10 @@ export const PAYMENT = {
   payee: 'Flowza',
 };
 
-/** "Choose plan": open WhatsApp with a purchase message. */
-export const purchaseLink = (plan: Plan) =>
+/** After the demo form is saved: a ready message, so the chat starts with who they are. */
+export const bookedLink = (d: { name: string; business: string; plan: string | null }) =>
   `https://wa.me/${CONTACT.phone}?text=${encodeURIComponent(
-    plan.amount
-      ? `Hi Sujal, I want to subscribe to the ${plan.name} plan (${plan.price}/month) of the WhatsApp CRM. Please share the payment details.`
-      : `Hi Sujal, I'm interested in the ${plan.name} plan of the WhatsApp CRM. Can we talk?`
+    `Hi Sujal, I am ${d.name} from ${d.business}. I just booked a free demo of Flowza${d.plan ? ` (${d.plan} plan)` : ''}.`
   )}`;
 
 /** UPI deep link with the plan amount filled in (opens WhatsApp Pay / GPay / PhonePe on phones). */

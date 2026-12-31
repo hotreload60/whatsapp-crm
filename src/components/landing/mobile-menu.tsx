@@ -68,8 +68,6 @@ export function MobileMenu({
             </Link>
             <a
               href={demoHref}
-              target="_blank"
-              rel="noopener noreferrer"
               data-cta="Book a demo"
               data-cta-location="mobile_menu"
               onClick={() => setOpen(false)}

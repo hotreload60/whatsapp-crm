@@ -44,29 +44,17 @@ export function trackPageView() {
   }
 }
 
-const REPEAT_MS = 2000;
-const lastSent = new Map<string, number>();
-
 function eventId(): string {
   // randomUUID is missing in some older in-app browsers.
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-/** One Lead per WhatsApp click. Repeat clicks on the same button within 2 seconds are ignored. */
-export function trackWhatsAppLead(ctaName: string, ctaLocation: string) {
+/** One Lead, sent when a demo request is saved. Only the button's name and place go to Meta, never the form's details. */
+export function trackLead(ctaName: string, ctaLocation: string) {
   try {
-    if (typeof window === 'undefined' || !window.fbq) return;
-    const key = `${ctaLocation}|${ctaName}`;
-    const now = Date.now();
-    if (now - (lastSent.get(key) ?? -Infinity) < REPEAT_MS) return;
-    lastSent.set(key, now);
-    window.fbq('track', 'Lead', { content_name: ctaName, content_category: ctaLocation }, { eventID: eventId() });
+    if (typeof window === 'undefined') return;
+    window.fbq?.('track', 'Lead', { content_name: ctaName, content_category: ctaLocation }, { eventID: eventId() });
   } catch {
-    // Tracking must never stop WhatsApp from opening.
+    // Tracking must never break the form.
   }
-}
-
-/** True for a link that opens a WhatsApp chat with this number. */
-export function isWhatsAppChat(href: string, phone: string): boolean {
-  return href.startsWith(`https://wa.me/${phone}?`) || href === `https://wa.me/${phone}`;
 }
