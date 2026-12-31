@@ -740,7 +740,11 @@ async function processMessage(
   // the reaction short-circuit below — so a conversation first opened by
   // a reaction still fires the event, and a subscriber always sees the
   // thread open before its first message.received.
-  if (convResult.created) {
+  // A chat opened by our broadcast (migration 129) starts, for subscribers,
+  // when the customer first writes.
+  const openedByBroadcast =
+    !conversation.first_inbound_at && Boolean(conversation.last_message_text?.startsWith('Broadcast: '))
+  if (convResult.created || openedByBroadcast) {
     await dispatchWebhookEvent(supabaseAdmin(), accountId, 'conversation.created', {
       conversation_id: conversation.id,
       contact_id: contactRecord.id,
