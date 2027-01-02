@@ -19,7 +19,7 @@ const fmtDateTime = (d: Date) =>
 const placeholder = (v: unknown) => typeof v !== 'string' || !v.trim() || /PASTE/i.test(v);
 
 /** Journey "Settings" variables (webinar_link, payment_link, …) from the account's live journeys. */
-async function journeyVars(db: SupabaseClient, accountId: string): Promise<Record<string, string>> {
+export async function journeyVars(db: SupabaseClient, accountId: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const { data } = await db.from('journeys').select('graph').eq('account_id', accountId).eq('status', 'active');
   for (const j of data ?? []) {
