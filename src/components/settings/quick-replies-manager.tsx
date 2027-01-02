@@ -2,7 +2,8 @@
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MessageSquare, Pencil, Plus, Trash2, Zap } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2, Zap } from "lucide-react";
+import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 
@@ -157,7 +158,7 @@ export function QuickRepliesManager() {
               {qr.kind === "interactive" ? (
                 <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               ) : (
-                <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{qr.title}</p>

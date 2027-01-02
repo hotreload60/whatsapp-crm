@@ -11,7 +11,6 @@ import {
   Trash2,
   Pencil,
   Loader2,
-  MessageSquare,
   PlayCircle,
   PauseCircle,
   Archive,
@@ -19,6 +18,7 @@ import {
   UserPlus,
   FileText,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 
 import { useTranslations } from "next-intl";
 import { useCan } from "@/hooks/use-can";
@@ -79,7 +79,7 @@ interface TemplateSummary {
 }
 
 const TEMPLATE_ICONS = {
-  MessageSquare,
+  MessageSquare: WhatsAppIcon,
   HelpCircle,
   UserPlus,
 } as const;
@@ -408,7 +408,7 @@ function FlowCard({
 
       <div className="mt-4 flex items-center gap-3 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <MessageSquare className="h-3 w-3" />
+          <WhatsAppIcon className="h-3 w-3" />
           {t("runCount", { count: flow.execution_count })}
         </span>
       </div>

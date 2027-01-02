@@ -5,7 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, EyeOff, FileCheck2, FileText, ImageOff, Loader2, MessageSquare, Pencil, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, EyeOff, FileCheck2, FileText, ImageOff, Loader2, Pencil, TriangleAlert } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { toast } from 'sonner';
 
 import { PageGuide } from '@/components/guide/page-guide';
@@ -356,7 +357,7 @@ function ReceiptCard({
           )}
           {r.conversation_id && (
             <Link href={`/inbox?c=${r.conversation_id}`} aria-label={`Open the chat with ${name}`} className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'size-9')}>
-              <MessageSquare className="size-3.5" />
+              <WhatsAppIcon className="size-3.5" />
             </Link>
           )}
         </div>

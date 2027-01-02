@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { CalendarClock, CheckCircle2, CircleStop, GitBranch, Loader2, MessageCircleReply, SkipForward, Send, Undo2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2, CircleStop, GitBranch, Loader2, SkipForward, Send, Undo2 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -137,7 +138,7 @@ export function RunPlan({
           : { icon: CircleStop, tone: 'text-muted-foreground bg-muted', text: t('runs.plan.stopped') };
   } else if (waitingForReply) {
     headline = {
-      icon: MessageCircleReply,
+      icon: WhatsAppIcon,
       tone: 'text-sky-600 dark:text-sky-400 bg-sky-500/10',
       text: run.next_run_at ? t('runs.plan.waitingReplyUntil', { when: when(run.next_run_at) }) : t('runs.plan.waitingReply'),
     };

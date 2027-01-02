@@ -14,7 +14,6 @@ import {
   Clock,
   Copy,
   Loader2,
-  MessageCircle,
   PhoneOutgoing,
   RefreshCw,
   Search,
@@ -27,6 +26,7 @@ import {
   X,
   Download,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { PaymentLedgerSheet } from '@/components/payments/payment-ledger-sheet';
 import { AddPaymentLead } from '@/components/payments/add-payment-lead';
 import { AssignedCaller } from '@/components/contacts/assigned-caller';
@@ -587,7 +587,7 @@ export default function PaymentsPage() {
                   )}
                   {canSendMessages && (
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void openChat(l)}>
-                      <MessageCircle className="h-3.5 w-3.5" />
+                      <WhatsAppIcon className="h-3.5 w-3.5" />
                       Open chat
                     </Button>
                   )}

@@ -5,7 +5,8 @@
 // rest of the agent's setup (ai-config.tsx); the rules are applied in
 // src/lib/ai/defaults.ts.
 
-import { BadgeIndianRupee, CalendarClock, Check, HeartPulse, MessagesSquare, PackageSearch, PhoneCall, ShoppingBag, type LucideIcon } from 'lucide-react';
+import { BadgeIndianRupee, CalendarClock, Check, HeartPulse, PackageSearch, PhoneCall, ShoppingBag, type LucideIcon } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { useTranslations } from 'next-intl';
 
 import { Input } from '@/components/ui/input';
@@ -27,7 +28,7 @@ import {
 } from '@/lib/ai/behaviour';
 import { cn } from '@/lib/utils';
 
-const GOAL_ICON: Record<AiBehaviour['goal'], LucideIcon> = { help: MessagesSquare, sell: ShoppingBag, call: PhoneCall, webinar: CalendarClock };
+const GOAL_ICON: Record<AiBehaviour['goal'], LucideIcon> = { help: WhatsAppIcon, sell: ShoppingBag, call: PhoneCall, webinar: CalendarClock };
 const RULE_ICON: Record<AgentRule, LucideIcon> = { prices_on_call: BadgeIndianRupee, details_on_call: PackageSearch, health_safe: HeartPulse };
 const PRESETS = Object.keys(BEHAVIOUR_PRESETS) as (keyof typeof BEHAVIOUR_PRESETS)[];
 

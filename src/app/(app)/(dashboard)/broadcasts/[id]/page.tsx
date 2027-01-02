@@ -28,7 +28,6 @@ import {
   CheckCheck,
   Eye,
   AlertCircle,
-  MessageCircle,
   Filter,
   Download,
   ChevronDown,
@@ -36,6 +35,7 @@ import {
   PlayCircle,
   RotateCcw,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { toast } from 'sonner';
 import {
   getBroadcastStatus,
@@ -516,7 +516,7 @@ export default function BroadcastDetailPage() {
           label={t('stats.replied')}
           value={broadcast.replied_count}
           total={broadcast.total_recipients}
-          icon={<MessageCircle className="h-4 w-4" />}
+          icon={<WhatsAppIcon className="h-4 w-4" />}
           color="bg-indigo-500/10 text-indigo-400"
         />
         <StatCard

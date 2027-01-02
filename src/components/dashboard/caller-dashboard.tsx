@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
-import { CheckCircle2, MessageSquare, PhoneCall, Sparkles, UserPlus, Users } from 'lucide-react'
+import { CheckCircle2, PhoneCall, Sparkles, UserPlus, Users } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon'
 
 import { createClient } from '@/lib/supabase/client'
 import { batchedRefresh } from '@/lib/realtime/batched'
@@ -200,7 +201,7 @@ export function CallerDashboard({ userId, name }: { userId: string; name: string
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={<PhoneCall className="size-5" />} tone="amber" label="Priority calls" value={data?.priority ?? 0} hint="Customers who asked you to call" href="/callbacks" />
         <Stat icon={<UserPlus className="size-5" />} tone="primary" label="To call" value={data?.openCalls ?? 0} hint={`${data?.newToday ?? 0} new lead${data?.newToday === 1 ? '' : 's'} assigned today`} href="/callbacks" />
-        <Stat icon={<MessageSquare className="size-5" />} tone="sky" label="Chats waiting" value={data?.waitingChats ?? 0} hint="Your leads waiting for a reply" href="/inbox" />
+        <Stat icon={<WhatsAppIcon className="size-5" />} tone="sky" label="Chats waiting" value={data?.waitingChats ?? 0} hint="Your leads waiting for a reply" href="/inbox" />
         <Stat icon={<CheckCircle2 className="size-5" />} tone="emerald" label="Handled today" value={data?.handledToday ?? 0} hint={`${data?.myLeads ?? 0} leads in your list`} href="/contacts" />
       </div>
 

@@ -5,7 +5,8 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Check, LayoutTemplate, Loader2, MessageCircle, Send } from 'lucide-react';
+import { AlertTriangle, Check, LayoutTemplate, Loader2, Send } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { TemplatePicker, type TemplateSendValues } from '@/components/inbox/template-picker';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -142,7 +143,7 @@ export function MessageDraftCard({
         {state !== 'cancelled' && <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-muted px-3 py-2 text-foreground">{result.text}</p>}
         {state !== 'cancelled' && (
           <Link href={result.conversationId ? `/inbox?c=${result.conversationId}` : '/inbox'} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-3')}>
-            <MessageCircle className="mr-1.5 size-3.5" /> {result.conversationId ? 'Open chat' : 'Open Inbox'}
+            <WhatsAppIcon className="mr-1.5 size-3.5" /> {result.conversationId ? 'Open chat' : 'Open Inbox'}
           </Link>
         )}
       </div>
@@ -163,7 +164,7 @@ export function MessageDraftCard({
     <div className="rounded-2xl border border-primary/30 bg-background p-4 text-sm">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-medium text-foreground">
-          <MessageCircle className="size-4 text-primary" /> WhatsApp message
+          <WhatsAppIcon className="size-4 text-primary" /> WhatsApp message
         </p>
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Not sent yet</span>
       </div>

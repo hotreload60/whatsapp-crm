@@ -3,13 +3,13 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import {
-  MessageSquare,
   UserPlus,
   Briefcase,
   Radio,
   Zap,
   Inbox,
 } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon'
 import type { ComponentType } from 'react'
 import type { ActivityItem, ActivityKind } from '@/lib/dashboard/types'
 import { cn } from '@/lib/utils'
@@ -25,7 +25,7 @@ const PAGE_SIZES = [5, 10, 20, 50] as const
 type PageSize = (typeof PAGE_SIZES)[number]
 
 const KIND_ICON: Record<ActivityKind, ComponentType<{ className?: string }>> = {
-  message: MessageSquare,
+  message: WhatsAppIcon,
   contact: UserPlus,
   deal: Briefcase,
   broadcast: Radio,

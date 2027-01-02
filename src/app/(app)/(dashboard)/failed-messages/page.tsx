@@ -18,13 +18,13 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
-  MessageSquare,
   RefreshCw,
   Send,
   UserPlus,
   X,
   XCircle,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { useAuth } from '@/hooks/use-auth';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -522,7 +522,7 @@ export default function FailedMessagesPage() {
                         <div className="mt-3 flex flex-wrap gap-2">
                           {i.conversation_id && (
                             <Link href={`/inbox?c=${i.conversation_id}`} className={buttonVariants({ size: 'sm', variant: 'ghost' })}>
-                              <MessageSquare className="h-3.5 w-3.5" />
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
                               {t('openChat')}
                             </Link>
                           )}

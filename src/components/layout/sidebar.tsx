@@ -12,14 +12,13 @@ import { areaForPath } from "@/lib/auth/permissions";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useOpenCallbacks } from "@/hooks/use-open-callbacks";
-import { CalendarClock, MessageSquareWarning, Filter, IndianRupee, ClipboardList,
+import { CalendarClock, Filter, IndianRupee, ClipboardList,
   Bell,
   Bot,
   Crown,
   GitBranch,
   LayoutDashboard,
   LogOut,
-  MessageSquare,
   Radio,
   Route,
   MousePointerClick,
@@ -38,6 +37,7 @@ import { CalendarClock, MessageSquareWarning, Filter, IndianRupee, ClipboardList
   X,
   Zap,
 } from "lucide-react";
+import { WhatsAppAlertIcon, WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import type { AccountRole } from "@/lib/auth/roles";
 import { isSystemAdmin } from "@/lib/auth/admin";
 
@@ -112,7 +112,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
-  { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
+  { href: "/inbox", labelKey: "inbox", icon: WhatsAppIcon },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, feature: "pipelines" },
@@ -126,7 +126,7 @@ const navItems: NavItem[] = [
   { href: "/callers", labelKey: "callers", icon: UserCog, feature: "caller_management" },
   { href: "/caller-report", labelKey: "callerReport", icon: ClipboardList, feature: "caller_management" },
   { href: "/webinars", labelKey: "webinars", icon: CalendarClock, feature: "webinar_schedule" },
-  { href: "/failed-messages", labelKey: "failedMessages", icon: MessageSquareWarning, feature: "failed_messages" },
+  { href: "/failed-messages", labelKey: "failedMessages", icon: WhatsAppAlertIcon, feature: "failed_messages" },
   { href: "/automations", labelKey: "automations", icon: Zap, feature: "automations" },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true, feature: "flows" },
   { href: "/journeys", labelKey: "journeys", icon: Route, feature: "journeys" },

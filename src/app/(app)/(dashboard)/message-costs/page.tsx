@@ -4,7 +4,8 @@
 // type — the same numbers as WhatsApp Manager → Insights → Message pricing.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Gift, Info, Loader2, Megaphone, MessageCircle, RefreshCw, Wallet } from 'lucide-react';
+import { Download, Gift, Info, Loader2, Megaphone, RefreshCw, Wallet } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
@@ -38,7 +39,7 @@ const CATS: { key: Cat; label: string; hint: string; icon: typeof Wallet; tone: 
     key: 'UTILITY',
     label: 'Utility',
     hint: 'Updates the person expects: registration confirmation, webinar reminder, check-in. Cheaper than marketing.',
-    icon: MessageCircle,
+    icon: WhatsAppIcon,
     tone: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
     bar: 'bg-sky-500',
   },

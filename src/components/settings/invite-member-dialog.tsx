@@ -16,7 +16,8 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Loader2, MessageCircle, Sparkles } from 'lucide-react';
+import { Copy, Loader2, Sparkles } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -252,7 +253,7 @@ export function InviteMemberDialog({
                     'w-full border-border text-muted-foreground hover:bg-muted',
                 })}
               >
-                <MessageCircle className="size-4" />
+                <WhatsAppIcon className="size-4" />
                 {t('sendViaWhatsApp')}
               </a>
             </div>

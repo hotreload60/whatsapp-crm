@@ -21,10 +21,10 @@ import {
   Loader2,
   Sparkles,
   Plus,
-  MessageSquareDashed,
   Zap,
   Languages,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
 import {
@@ -736,7 +736,7 @@ export function MessageComposer({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="border-border bg-popover">
               <DropdownMenuItem onClick={() => openInteractiveBuilder()}>
-                <MessageSquareDashed className="mr-2 h-4 w-4" />
+                <WhatsAppIcon className="mr-2 h-4 w-4" />
                 {t("interactiveMessage")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setQuickReplyOpen(true)}>

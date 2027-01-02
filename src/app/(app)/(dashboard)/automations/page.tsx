@@ -12,12 +12,12 @@ import {
   Pencil,
   Trash2,
   FileText,
-  MessageCircle,
   Clock,
   Users,
   PhoneCall,
   Loader2,
 } from "lucide-react"
+import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon"
 
 import { createClient } from "@/lib/supabase/client"
 import { useCan } from "@/hooks/use-can"
@@ -53,7 +53,7 @@ const TEMPLATE_ORDER: TemplateSlug[] = [
 ]
 
 const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
-  welcome_message: MessageCircle,
+  welcome_message: WhatsAppIcon,
   out_of_office: Clock,
   lead_qualifier: Users,
   follow_up_reminder: PhoneCall,

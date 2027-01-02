@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { AlertTriangle, ChevronRight, Clock, MessageSquare } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Clock } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon'
 import { useTranslations } from 'next-intl'
 
 import type { DashboardOverview } from '@/lib/dashboard/overview'
@@ -83,7 +84,7 @@ export function AttentionRow({
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <Link href="/inbox?filter=waiting" className={TILE_CLASS}>
         <TileBody
-          icon={MessageSquare}
+          icon={WhatsAppIcon}
           tone={a.waitingOverTarget > 0 ? 'critical' : a.waiting > 0 ? 'warning' : 'calm'}
           value={a.waiting}
           label={t('waiting')}

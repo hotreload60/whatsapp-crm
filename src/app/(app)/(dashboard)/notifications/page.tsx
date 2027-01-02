@@ -8,7 +8,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
 import { notificationHref } from "@/lib/notifications/route";
-import { Activity, AlarmClock, Bell, CalendarCheck, CheckCheck, Loader2, MessageCircleReply, PhoneCall, Repeat, ShieldAlert, Timer, TriangleAlert, UserPlus, Wallet } from "lucide-react";
+import { Activity, AlarmClock, Bell, CalendarCheck, CheckCheck, Loader2, PhoneCall, Repeat, ShieldAlert, Timer, TriangleAlert, UserPlus, Wallet } from "lucide-react";
+import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   callback_returned: Repeat,
   health_alert: ShieldAlert,
   health_summary: Activity,
-  lead_returned: MessageCircleReply,
+  lead_returned: WhatsAppIcon,
   payment_click: Wallet,
   message_failed: TriangleAlert,
   window_closing: Timer,

@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Download,
   Loader2,
-  MessageSquare,
   MousePointerClick,
   PhoneOutgoing,
   Radio,
@@ -18,6 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { useTranslations } from 'next-intl';
 
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -340,7 +340,7 @@ export default function ButtonClicksPage() {
                 {t('fromBroadcastsCount', { count: totals.from_broadcasts })}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-background/70 px-3 py-1 text-muted-foreground">
-                <MessageSquare className="h-3.5 w-3.5" />
+                <WhatsAppIcon className="h-3.5 w-3.5" />
                 {t('fromChatsCount', { count: totals.from_inbox + totals.from_bot })}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-background/70 px-3 py-1 text-muted-foreground">
@@ -611,7 +611,7 @@ export default function ButtonClicksPage() {
                                 aria-label={t('openChat')}
                                 className={buttonVariants({ size: 'icon', variant: 'ghost' })}
                               >
-                                <MessageSquare className="h-4 w-4" />
+                                <WhatsAppIcon className="h-4 w-4" />
                               </Link>
                             )}
                           </div>

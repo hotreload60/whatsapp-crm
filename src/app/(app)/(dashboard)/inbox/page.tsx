@@ -611,6 +611,7 @@ function InboxPageInner() {
             onConversationsLoaded={handleConversationsLoaded}
             resyncToken={resyncToken}
             initialFilter={parseInboxFilter(searchParams.get("filter"))}
+            onOpenChat={(id) => router.push(`/inbox?c=${id}`, { scroll: false })}
           />
         </div>
 

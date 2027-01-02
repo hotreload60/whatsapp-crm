@@ -22,13 +22,13 @@ import {
   Inbox,
   ListChecks,
   ListPlus,
-  MessageCircle,
   Paperclip,
   PlayCircle,
   Tag,
   UserPlus,
   Workflow,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { cn } from '@/lib/utils';
 
@@ -105,7 +105,7 @@ export const NODE_META: Record<
   },
   send_message: {
     slugSeed: 'Send message',
-    icon: MessageCircle,
+    icon: WhatsAppIcon,
     color: 'text-sky-400',
     category: 'messaging',
   },

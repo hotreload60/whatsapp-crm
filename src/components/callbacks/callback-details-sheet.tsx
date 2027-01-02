@@ -12,7 +12,6 @@ import {
   Copy,
   CreditCard,
   Loader2,
-  MessageSquare,
   PhoneCall,
   PhoneIncoming,
   PhoneMissed,
@@ -22,6 +21,7 @@ import {
   StickyNote,
   UserRound,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { toast } from 'sonner';
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
@@ -229,7 +229,7 @@ export function CallbackDetailsSheet({
                 {r.request.conversation_id && (
                   <Hint text="See and reply to their WhatsApp messages in the Inbox.">
                     <Link href={`/inbox?c=${r.request.conversation_id}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-                      <MessageSquare className="h-3.5 w-3.5" /> Open chat
+                      <WhatsAppIcon className="h-3.5 w-3.5" /> Open chat
                     </Link>
                   </Hint>
                 )}

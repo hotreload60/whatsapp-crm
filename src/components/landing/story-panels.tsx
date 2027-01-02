@@ -2,7 +2,8 @@
 // amounts are made up.
 
 import type { ComponentType, ReactNode } from 'react';
-import { Check, Clock, CreditCard, FileText, MessageCircle, PhoneCall, PhoneMissed, Search, Send, Split, UserPlus } from 'lucide-react';
+import { Check, Clock, CreditCard, FileText, PhoneCall, PhoneMissed, Search, Send, Split, UserPlus } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 
@@ -88,7 +89,7 @@ export function CallbackPanel() {
       <Person i={1} initials="RK" name="Ravi K." line="No answer, call again" end={<span className="flex items-center gap-1"><PhoneMissed className="h-3.5 w-3.5" /> 6:00 PM</span>} />
       <Person i={2} initials="NM" name="Nidhi M." line="Wants to discuss instalments" end="6:30 PM" />
       <Person i={3} initials="AS" name="Arjun S." line="Call finished" end={<span className="flex items-center gap-1 font-medium text-[#07543c]"><Check className="h-3.5 w-3.5" /> Done</span>} />
-      <p className="flex items-center gap-2 px-1 text-xs text-[#5f6b65]"><MessageCircle className="h-3.5 w-3.5" /> The caller gets a reminder before each one.</p>
+      <p className="flex items-center gap-2 px-1 text-xs text-[#5f6b65]"><WhatsAppIcon className="h-3.5 w-3.5" /> The caller gets a reminder before each one.</p>
     </Shell>
   );
 }

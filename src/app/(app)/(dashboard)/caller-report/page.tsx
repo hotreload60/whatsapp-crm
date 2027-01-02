@@ -16,12 +16,12 @@ import {
   Flame,
   Info,
   Loader2,
-  MessageSquare,
   PhoneCall,
   PhoneMissed,
   PhoneOutgoing,
   RefreshCw,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
@@ -588,7 +588,7 @@ export default function CallerReportPage() {
                           )}
                           {p.conversation_id && (
                             <Link href={`/inbox?c=${p.conversation_id}`} aria-label="Open chat" className={buttonVariants({ size: 'icon', variant: 'ghost' })}>
-                              <MessageSquare className="h-4 w-4" />
+                              <WhatsAppIcon className="h-4 w-4" />
                             </Link>
                           )}
                         </li>

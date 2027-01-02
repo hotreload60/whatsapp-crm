@@ -9,9 +9,6 @@ import {
   Handshake,
   Image as ImageIcon,
   LayoutTemplate,
-  MessageSquareReply,
-  MessageSquareText,
-  MessagesSquare,
   Repeat,
   Split,
   SquareMousePointer,
@@ -21,13 +18,14 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import type { JourneyNode, JourneyNodeType, NodeConfigs } from '@/lib/journeys/graph';
 
 export const NODE_ICON: Record<JourneyNodeType, LucideIcon> = {
   trigger: Zap,
   wait: Clock,
-  wait_for_reply: MessageSquareReply,
+  wait_for_reply: WhatsAppIcon,
   condition: GitBranch,
   switch: Split,
   loop: Repeat,
@@ -35,13 +33,13 @@ export const NODE_ICON: Record<JourneyNodeType, LucideIcon> = {
   http_request: Globe,
   code: Code2,
   send_template: LayoutTemplate,
-  send_text: MessageSquareText,
+  send_text: WhatsAppIcon,
   send_media: ImageIcon,
   send_buttons: SquareMousePointer,
   add_tag: Tag,
   remove_tag: TagX,
   update_contact: UserPen,
-  conversation: MessagesSquare,
+  conversation: WhatsAppIcon,
   create_deal: Handshake,
   end: Flag,
 };
