@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookOpen, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, MessageCircleReply, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,7 @@ const PROVIDER_ORDER: AiProvider[] = [
 const SECTIONS = [
   { id: 'behaviour', icon: SlidersHorizontal },
   { id: 'knowledge', icon: BookOpen },
-  { id: 'replies', icon: MessageCircleReply },
+  { id: 'replies', icon: WhatsAppIcon },
   { id: 'connection', icon: KeyRound },
 ] as const;
 /** The editable values as one string (keys are tracked by their own "edited" flags). */

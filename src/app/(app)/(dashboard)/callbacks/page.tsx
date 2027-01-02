@@ -18,7 +18,6 @@ import {
   FlameKindling,
   Info,
   Loader2,
-  MessageSquare,
   PartyPopper,
   PhoneCall,
   PhoneMissed,
@@ -36,6 +35,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { batchedRefresh } from '@/lib/realtime/batched';
 import { createClient } from '@/lib/supabase/client';
@@ -554,7 +554,7 @@ export default function CallbacksPage() {
               )}
               {r.source_kind === 'ai_inbox_text' && (
                 <span className={cn(chip, 'border border-violet-500/40 text-violet-700 dark:text-violet-300')}>
-                  <MessageSquare className="h-3.5 w-3.5" aria-hidden /> Asked in chat
+                  <WhatsAppIcon className="h-3.5 w-3.5" aria-hidden /> Asked in chat
                   {r.ai_meta?.requested_time ? ` · ${r.ai_meta.requested_time}` : ''}
                 </span>
               )}
@@ -646,7 +646,7 @@ export default function CallbacksPage() {
             {r.conversation_id && !r.not_on_whatsapp && (
               <Hint text="See and reply to their WhatsApp messages in the Inbox.">
                 <Link href={`/inbox?c=${r.conversation_id}`} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 flex-1 rounded-xl sm:flex-none')}>
-                  <MessageSquare className="h-4 w-4" aria-hidden />
+                  <WhatsAppIcon className="h-4 w-4" aria-hidden />
                   {t('openChat')}
                 </Link>
               </Hint>

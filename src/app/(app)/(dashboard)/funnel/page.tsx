@@ -13,7 +13,6 @@ import {
   Download,
   Info,
   Loader2,
-  MessageSquareReply,
   MousePointerClick,
   Receipt,
   RefreshCw,
@@ -21,6 +20,7 @@ import {
   UserX,
   XCircle,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
@@ -131,7 +131,7 @@ export default function FunnelPage() {
     ? [
         { label: 'Registered', hint: 'People who registered for the webinar on the website in these dates.', n: data.registered, icon: UserPlus, bar: 'bg-primary' },
         { label: 'Got the confirmation', hint: 'The registration confirmation (with the webinar link) was sent to them on WhatsApp.', n: data.confirmationSent, icon: CheckCheck, bar: 'bg-sky-500', sub: `${data.confirmationDelivered} delivered · ${data.confirmationRead} read` },
-        { label: 'Replied or tapped', hint: 'They wrote to us or tapped a button at least once.', n: data.replied, icon: MessageSquareReply, bar: 'bg-violet-500' },
+        { label: 'Replied or tapped', hint: 'They wrote to us or tapped a button at least once.', n: data.replied, icon: WhatsAppIcon, bar: 'bg-violet-500' },
         { label: 'Got the payment link', hint: 'The payment link was sent to them (they tapped Ready to Join, or a caller sent it).', n: data.paymentLinkSent, icon: CreditCard, bar: 'bg-amber-500' },
         { label: 'Paid', hint: 'Payment recorded, or tagged paid / customer.', n: data.paid, icon: BadgeCheck, bar: 'bg-emerald-500' },
       ]

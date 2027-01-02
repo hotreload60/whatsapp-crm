@@ -193,7 +193,7 @@ export function MessageThread({
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
 
-  const { user, hasFeature } = useAuth();
+  const { user, hasFeature, canSendMessages } = useAuth();
   const agentLanguage = useAgentLanguage();
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
@@ -1254,9 +1254,14 @@ export function MessageThread({
         ) : shownMessages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-1 max-w-xs text-center text-xs text-muted-foreground">
               {t("sendTemplateHint")}
             </p>
+            {canSendMessages && (
+              <Button size="sm" className="mt-3 bg-[#008069] text-white hover:bg-[#006e5a]" onClick={handleOpenTemplates}>
+                {t("chooseTemplate")}
+              </Button>
+            )}
           </div>
         ) : (
           <div className="space-y-4">

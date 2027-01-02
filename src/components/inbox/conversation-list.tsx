@@ -11,7 +11,8 @@ import { chatTime, createInboxLoader, fetchChats, type InboxLoader } from "@/lib
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X, Ban } from "lucide-react";
+import { Search, ChevronDown, X, Ban, SquarePen } from "lucide-react";
+import { NewChat } from "@/components/inbox/new-chat";
 import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import { isContactUnsubscribed, OPT_OUT_REVIEW_TAG } from "@/lib/contacts/unsubscribe";
 import { formatDistanceToNow } from "date-fns";
@@ -44,6 +45,8 @@ interface ConversationListProps {
    */
   resyncToken?: number;
   initialFilter?: InboxFilter;
+  /** A chat was started here: open it. */
+  onOpenChat: (conversationId: string) => void;
 }
 
 /** What the database has answered for one filter + search. */
@@ -76,9 +79,11 @@ export function ConversationList({
   onConversationsLoaded,
   resyncToken = 0,
   initialFilter = "all",
+  onOpenChat,
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
-  const { user, accountId } = useAuth();
+  const { user, accountId, canSendMessages, can } = useAuth();
+  const [starting, setStarting] = useState(false);
   const userId = user?.id ?? null;
   
   const FILTER_OPTIONS: { label: string; value: InboxFilter }[] = useMemo(() => [
@@ -413,6 +418,19 @@ export function ConversationList({
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
 
+  if (starting)
+    return (
+      <div className="wa-panel flex h-full w-full flex-col border-r border-border lg:w-80">
+        <NewChat
+          onClose={() => setStarting(false)}
+          onOpened={(id) => {
+            setStarting(false);
+            onOpenChat(id);
+          }}
+        />
+      </div>
+    );
+
   return (
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
@@ -421,6 +439,12 @@ export function ConversationList({
       <div className="flex items-center gap-2 px-4 pt-3">
         <WhatsAppIcon className="h-6 w-6 text-[#25d366]" />
         <span className="text-lg font-bold tracking-tight text-[#00a884]">WhatsApp</span>
+        {canSendMessages && can("inbox", "edit") && (
+          <Button size="sm" onClick={() => setStarting(true)} className="ml-auto h-8 gap-1.5 rounded-full bg-[#008069] px-3 text-white hover:bg-[#006e5a]">
+            <SquarePen className="h-4 w-4" />
+            {t("newChat")}
+          </Button>
+        )}
       </div>
       {/* Search + Filter */}
       <div className="space-y-2 border-b border-border p-3">

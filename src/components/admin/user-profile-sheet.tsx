@@ -41,7 +41,6 @@ import {
   Lock,
   Unlock,
   Users,
-  MessageSquare,
   Radio,
   Eye,
   EyeOff,
@@ -55,6 +54,7 @@ import {
   ChevronRight,
   ShieldAlert,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/inbox/whatsapp-icon";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { SYSTEM_ADMIN_EMAIL } from "@/lib/auth/admin";
@@ -526,7 +526,7 @@ export function UserProfileSheet({
 
                   <div className="min-w-0 rounded-xl border border-border/50 bg-card/40 px-3.5 py-3 backdrop-blur-sm transition-colors hover:border-primary/40 hover:bg-card/60">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MessageSquare className="h-3.5 w-3.5 text-blue-400" />
+                      <WhatsAppIcon className="h-3.5 w-3.5 text-blue-400" />
                       Conversations
                     </div>
                     <div className="text-xl font-bold tabular-nums text-foreground mt-1">

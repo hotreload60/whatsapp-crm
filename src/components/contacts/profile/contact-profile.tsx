@@ -5,11 +5,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
-  ArrowLeft, Ban, Check, CircleCheck, Copy, Headset, History, IndianRupee, LayoutTemplate, Loader2, MessageSquare, Phone, PhoneCall, Route, StickyNote,
+  ArrowLeft, Ban, Check, CircleCheck, Copy, Headset, History, IndianRupee, LayoutTemplate, Loader2, Phone, PhoneCall, Route, StickyNote,
   Tag as TagIcon, Trophy, UserCheck, UserPlus, UserRound, UserX, Wallet, type LucideIcon,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
@@ -23,6 +25,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { setOptOut } from '@/lib/contacts/opt-out-client';
 import type { EventKind } from '@/lib/contacts/timeline';
 import { formatCurrency } from '@/lib/currency';
+import { startChat } from '@/lib/inbox/new-chat';
 import { cn } from '@/lib/utils';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import type { MessageTemplate } from '@/types';
@@ -64,9 +67,10 @@ export function ContactProfile({ id }: { id: string }) {
   const [only, setOnly] = useState<EventKind | null>(null);
   const [more, setMore] = useState(false);
   const [picker, setPicker] = useState(false);
-  const [busy, setBusy] = useState<'template' | 'optout' | null>(null);
+  const [busy, setBusy] = useState<'template' | 'optout' | 'chat' | null>(null);
   const [ledger, setLedger] = useState(false);
 
+  const router = useRouter();
   const seq = useRef(0);
   /** False: could not be read again (what is on screen stays, with a message). */
   const load = useCallback(async (): Promise<boolean> => {
@@ -155,6 +159,16 @@ export function ContactProfile({ id }: { id: string }) {
     }
   }
 
+  async function openNewChat() {
+    setBusy('chat');
+    try {
+      router.push(`/inbox?c=${await startChat({ contact_id: id }, 'Could not open the chat. Please try again.')}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setBusy(null);
+    }
+  }
+
   async function sendTemplate(template: MessageTemplate, values: TemplateSendValues) {
     setBusy('template');
     try {
@@ -198,7 +212,7 @@ export function ContactProfile({ id }: { id: string }) {
       label: 'Last message from them',
       value: lastIn ? ago(lastIn) : 'Never',
       sub: conv?.unread_count ? `${conv.unread_count} unread` : lastIn && new Date().getTime() - Date.parse(lastIn) < 864e5 ? 'You can reply freely now' : 'Only a template can be sent',
-      icon: MessageSquare,
+      icon: WhatsAppIcon,
       tone: conv?.unread_count ? WARN : BLUE,
     });
   if (callbacks)
@@ -261,8 +275,13 @@ export function ContactProfile({ id }: { id: string }) {
             )}
             {conv && (
               <Link href={`/inbox?c=${conv.id}`} className={cn(buttonVariants({ variant: 'outline' }), 'border-border')}>
-                <MessageSquare className="size-4" aria-hidden /> Open chat
+                <WhatsAppIcon className="size-4" aria-hidden /> Open chat
               </Link>
+            )}
+            {chat && !conv && handle && canSendMessages && can('inbox', 'edit') && (
+              <Button variant="outline" disabled={busy === 'chat'} onClick={() => void openNewChat()}>
+                {busy === 'chat' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <WhatsAppIcon className="size-4" aria-hidden />} Start chat
+              </Button>
             )}
             {payments && canPay && (
               <Button variant="outline" onClick={() => setLedger(true)}>
@@ -330,7 +349,7 @@ export function ContactProfile({ id }: { id: string }) {
           {chat && (
             <Card
               title="Latest messages"
-              icon={MessageSquare}
+              icon={WhatsAppIcon}
               action={
                 conv && (
                   <Link href={`/inbox?c=${conv.id}`} className={SMALL_LINK}>

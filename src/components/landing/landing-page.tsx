@@ -14,7 +14,6 @@ import {
   Inbox,
   KeyRound,
   Languages,
-  MessageSquareWarning,
   PhoneCall,
   Plus,
   Radio,
@@ -31,6 +30,7 @@ import {
   Workflow,
   Wrench,
 } from 'lucide-react';
+import { WhatsAppAlertIcon } from '@/components/inbox/whatsapp-icon';
 
 import { CompareTable } from './compare-table';
 import { CONTACT, FAQS, FEATURES, INDUSTRIES, MARKETING_MESSAGE_PRICE, PLANS } from './content';
@@ -43,7 +43,7 @@ import { HeroScene, PlatformLayers, StoryDeck, TiltCard } from './scenes';
 import { SiteFooter, SiteHeader } from './site-chrome';
 
 const ICONS: Record<string, ComponentType<{ className?: string }>> = {
-  Inbox, Route, Radio, Gauge, Bot, Workflow, PhoneCall, MessageSquareWarning, ShieldCheck, Languages, GitBranch, Webhook,
+  Inbox, Route, Radio, Gauge, Bot, Workflow, PhoneCall, MessageSquareWarning: WhatsAppAlertIcon, ShieldCheck, Languages, GitBranch, Webhook,
   Store, Stethoscope, UtensilsCrossed, GraduationCap, Wrench, ShoppingBag, Rocket,
 };
 
@@ -62,7 +62,7 @@ const SAFEGUARDS = [
   { icon: UserCheck, title: '“Stop” means stop', body: 'Customers who opt out are left out of automated messages and broadcasts.' },
   { icon: ShieldCheck, title: 'Roles you control', body: 'Choose None, View or Edit for each area. Callers can be limited to their own leads.' },
   { icon: KeyRound, title: 'Keys stay encrypted', body: 'WhatsApp tokens and AI keys are encrypted before they are saved.' },
-  { icon: MessageSquareWarning, title: 'Nothing fails silently', body: 'See which message WhatsApp refused and why, then send it again.' },
+  { icon: WhatsAppAlertIcon, title: 'Nothing fails silently', body: 'See which message WhatsApp refused and why, then send it again.' },
 ];
 
 export function LandingPage() {

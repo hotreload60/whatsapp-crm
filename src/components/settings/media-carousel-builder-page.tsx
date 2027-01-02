@@ -20,11 +20,11 @@ import {
   HelpCircle,
   ExternalLink,
   Phone,
-  MessageSquare,
   CheckCircle2,
   Clock,
   XCircle,
 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/inbox/whatsapp-icon';
 import { createClient } from '@/lib/supabase/client';
 import { uploadAccountMedia } from '@/lib/storage/upload-media';
 import { extractVariableIndices } from '@/lib/whatsapp/template-validators';
@@ -987,7 +987,7 @@ export function MediaCarouselBuilderPage({ initialTemplateId }: MediaCarouselBui
                             >
                               {btn.type === 'URL' && <ExternalLink className="h-3.5 w-3.5" />}
                               {btn.type === 'PHONE_NUMBER' && <Phone className="h-3.5 w-3.5" />}
-                              {btn.type === 'QUICK_REPLY' && <MessageSquare className="h-3.5 w-3.5" />}
+                              {btn.type === 'QUICK_REPLY' && <WhatsAppIcon className="h-3.5 w-3.5" />}
                               <span>{btn.text || 'Button'}</span>
                             </div>
                           ))}
