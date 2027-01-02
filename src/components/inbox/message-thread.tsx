@@ -809,6 +809,7 @@ export function MessageThread({
       values: {
         body: string[];
         headerText?: string;
+        headerMediaUrl?: string;
         buttonParams?: Record<number, string>;
       },
     ) => {
@@ -823,7 +824,7 @@ export function MessageThread({
         sender_type: "agent",
         content_type: "template",
         content_text: renderedBody,
-        media_url: templateHeaderMediaUrl(template) ?? undefined,
+        media_url: templateHeaderMediaUrl(template, values) ?? undefined,
         template_name: template.name,
         status: "sending",
         created_at: new Date().toISOString(),
@@ -846,6 +847,7 @@ export function MessageThread({
             template_message_params: {
               body: values.body,
               headerText: values.headerText,
+              headerMediaUrl: values.headerMediaUrl,
               buttonParams: values.buttonParams,
             },
             template_params: values.body,
@@ -859,7 +861,12 @@ export function MessageThread({
           const reason = payload?.error || `HTTP ${res.status}`;
           console.error("Failed to send template:", reason);
           toast.error(t("sendTemplateFailed", { reason }));
-          onUpdateMessage(tempId, { status: "failed" });
+          // The server keeps a failed one in the chat, with the reason.
+          onUpdateMessage(tempId, {
+            status: "failed",
+            error_title: reason,
+            ...(typeof payload?.message_id === "string" ? { id: payload.message_id } : {}),
+          });
           return;
         }
 
@@ -1384,6 +1391,7 @@ export function MessageThread({
       />
 
       <TemplatePicker
+        contactId={contact.id}
         open={templateModalOpen}
         onOpenChange={setTemplateModalOpen}
         onSelect={handleSendTemplate}

@@ -281,6 +281,23 @@ describe('POST /api/whatsapp/send — contact_id template path', () => {
     expect(messageInserts[0]).toMatchObject({ conversation_id: 'conv-raced' })
   })
 
+  it('keeps a refused template in the chat, with the reason', async () => {
+    sendTemplateMessage.mockRejectedValueOnce(new Error('(#132001) Template name does not exist'))
+    const res = await postContactTemplate()
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ error: expect.stringContaining('132001'), message_id: 'msg-1' })
+    expect(messageInserts).toHaveLength(1)
+    expect(messageInserts[0]).toMatchObject({
+      conversation_id: 'conv-new',
+      content_type: 'template',
+      template_name: 'order_update',
+      status: 'failed',
+      error_code: 132001,
+      error_title: '(#132001) Template name does not exist',
+    })
+    expect(messageInserts[0]).not.toHaveProperty('message_id')
+  })
+
   it('404s when the contact is not in the caller account', async () => {
     contactRow = null
 

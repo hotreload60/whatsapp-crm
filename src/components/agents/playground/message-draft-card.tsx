@@ -122,7 +122,7 @@ export function MessageDraftCard({
         message_type: 'template',
         template_name: template.name,
         template_language: template.language,
-        template_message_params: { body: values.body, headerText: values.headerText, buttonParams: values.buttonParams },
+        template_message_params: { body: values.body, headerText: values.headerText, headerMediaUrl: values.headerMediaUrl, buttonParams: values.buttonParams },
         template_params: values.body,
       },
       `Template "${template.name}"`,
@@ -248,7 +248,7 @@ export function MessageDraftCard({
         </Button>
       </div>
 
-      {templatesOpen && <TemplatePicker open onOpenChange={setTemplatesOpen} onSelect={sendTemplate} />}
+      {templatesOpen && <TemplatePicker contactId={person?.contactId} open onOpenChange={setTemplatesOpen} onSelect={sendTemplate} />}
     </div>
   );
 }

@@ -11,6 +11,12 @@ import {
   validateSendMessageParams,
   SendMessageError,
 } from '@/lib/whatsapp/send-message'
+import {
+  resolveTemplateRow,
+  templateBodyParams,
+  templateContentText,
+  templateHeaderMediaUrl,
+} from '@/lib/whatsapp/template-body'
 import { translateOutgoing, TranslationUnavailableError } from '@/lib/language/outbound'
 import { isUniqueViolation } from '@/lib/contacts/dedupe'
 import { getT } from '@/lib/i18n/translate'
@@ -241,8 +247,33 @@ export async function POST(request: Request) {
       })
     } catch (err) {
       if (err instanceof SendMessageError) {
+        // A refused template stays in the chat with its reason, like one
+        // that fails later. It counts as no reply (076 skips failed ones).
+        let failedId: string | null = null
+        if (err.code === 'meta_error' && message_type === 'template') {
+          const reason = err.message.replace(/^Meta API error: /, '')
+          const { row } = await resolveTemplateRow(supabase, accountId, template_name, template_language)
+          const { data: failed, error: saveError } = await supabase
+            .from('messages')
+            .insert({
+              conversation_id: conversationId,
+              sender_type: 'agent',
+              sender_id: userId,
+              content_type: 'template',
+              content_text: templateContentText(row, templateBodyParams(template_params, template_message_params), content_text),
+              media_url: templateHeaderMediaUrl(row, template_message_params),
+              template_name,
+              status: 'failed',
+              error_code: Number(reason.match(/#(\d{3,})/)?.[1]) || null,
+              error_title: reason.slice(0, 500),
+            })
+            .select('id')
+            .single()
+          if (saveError) console.error('[send] could not keep the failed template:', saveError.message)
+          failedId = failed?.id ?? null
+        }
         return NextResponse.json(
-          { error: err.message },
+          { error: err.message, ...(failedId ? { message_id: failedId } : {}) },
           { status: err.status }
         )
       }

@@ -181,12 +181,16 @@ export function ContactProfile({ id }: { id: string }) {
           message_type: 'template',
           template_name: template.name,
           template_language: template.language,
-          template_message_params: { body: values.body, headerText: values.headerText, buttonParams: values.buttonParams },
+          template_message_params: { body: values.body, headerText: values.headerText, headerMediaUrl: values.headerMediaUrl, buttonParams: values.buttonParams },
           template_params: values.body,
         }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) return void toast.error(t('toastTemplateFailed', { reason: json?.error || `HTTP ${res.status}` }));
+      if (!res.ok) {
+        toast.error(t('toastTemplateFailed', { reason: json?.error || `HTTP ${res.status}` }));
+        if (json?.message_id) await load(); // it is in the chat now, as failed
+        return;
+      }
       toast.success(t('toastTemplateSent', { name: template.name }));
       await load();
     } catch (e) {
@@ -496,7 +500,7 @@ export function ContactProfile({ id }: { id: string }) {
         </aside>
       </div>
 
-      <TemplatePicker open={picker} onOpenChange={setPicker} onSelect={sendTemplate} />
+      <TemplatePicker contactId={id} open={picker} onOpenChange={setPicker} onSelect={sendTemplate} />
       {payments && (
         <PaymentLedgerSheet contactId={ledger ? id : null} canEdit={canPay} canDelete={payments.canDelete} onClose={() => setLedger(false)} onChanged={() => void load()} />
       )}
